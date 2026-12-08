@@ -202,6 +202,7 @@ export function stepVehicles(w: World) {
     const k = laneKey(v.route[v.ri]); let a = lanes.get(k); if (!a) lanes.set(k, (a = [])); a.push(v);
   }
   for (const v of w.vehicles) {
+    if (v.crewOut && (v.state === 'driving' || v.state === 'manoeuvre')) continue; // nobody drives off while the crew is still on the ground
     switch (v.state) {
       case 'manoeuvre': {
         const dx = v.mx - v.x, dy = v.my - v.y, d = Math.hypot(dx, dy); const sp = 16 * DT;

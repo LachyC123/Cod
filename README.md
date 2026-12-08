@@ -49,7 +49,13 @@ address to see the same campaign again.
   Recovery trucks clear breakdowns and engineers repair damaged spans.
 - **Close combat.** Sections of named men who spot, take cover, bound forward, fire, reload, get
   suppressed, run out of ammunition and send a runner to the dump. Mortar crews answer calls for fire with a
-  visible launch, flight time and impact, and stop when the pit is empty.
+  visible launch, flight time and impact, and stop when the pit is empty. A rifleman needs a line of sight
+  for every shot; a man who is down and still behind solid cover cannot be hit by rifle fire at all, one who
+  is up behind it is hard to hit, and men down behind cover or dug in mostly survive near misses from mortars.
+- **Working parties.** Nobody is drawn who does not exist in the simulation. Every vehicle has a named
+  driver and mate who climb down to load, unload and repair and must be back aboard before it moves; each
+  railhead has porters and each hospital orderlies. Replacements arrive by train, wait in the pool, ride a
+  troop carrier forward and walk the last stretch to their section.
 - **Front line.** Control is a field built from sustained presence; places change hands and the front is
   the contour of that field. Each place keeps a record of what happened before it fell.
 - **Command.** Each headquarters works from runners' reports that arrive late, issues stable orders with a
@@ -81,5 +87,5 @@ sound with WebAudio. No assets, services or network access are needed.
 ## Not yet built
 
 Sound has been checked for errors but not listened to and balanced. Every campaign uses the Veldmoor plan with varied terrain, stock and dispositions rather than a newly
-generated town. There are no civilians,
+generated town. Vehicle crews, porters and orderlies cannot yet be wounded. There are no civilians,
 armour or air power, and a campaign does not carry over between sessions.

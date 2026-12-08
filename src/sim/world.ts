@@ -12,6 +12,7 @@ import { stepSquads, stepSoldiers, stepMortars, deploy } from './combat';
 import { stepMedical } from './medical';
 import { newWeather, stepWeather } from './weather';
 import { initSignals, stepSignals } from './signals';
+import { initCrews, stepCrews } from './crews';
 import { initControl, stepControl } from './control';
 import { stepCommand, type Commander, newCommander } from './command';
 
@@ -46,6 +47,7 @@ export class World {
   outcome: null | { winner: Faction; t: number; text: string } = null; keyHeld: [number, number] = [0, 0];
   sgrid: number[][] = []; GW = 0; GH = 0;
   private openTx = new Map<string, Txn>();
+  service: { site: number; ids: number[] }[] = [];
   lines: PhoneLine[] = []; fireQueue: FireRequest[] = []; weather!: Weather;
   /** separate streams so weather and wire faults never disturb the combat dice */
   wrng: RNG; srng: RNG;
@@ -128,7 +130,7 @@ export class World {
     }
     makeTrain(this, 0, 'Supply Train "Dunmere Mail"', 380, 'inbound');
     makeTrain(this, 1, 'Supply Train "Karsk Goods"', 0, 'unloading');
-    initSignals(this);
+    initSignals(this); initCrews(this);
     initControl(this);
     this.cmd = [newCommander(this, 0), newCommander(this, 1)];
     refreshSafety(this, true);
@@ -170,7 +172,7 @@ export class World {
       id, name, kind, faction, home, x: park.x, y: park.y, px: park.x, py: park.y, ang: park.a, pang: park.a, state: 'idle', waitReason: '', waitRef: null, waitSince: 0,
       route: [], ri: 0, s: 0, speed: 0, atSite: home, bay: h.parks.indexOf(park) >= 0 ? h.parks.indexOf(park) : h.bays.indexOf(park), bayKind: h.parks.indexOf(park) >= 0 ? 2 : 1,
       mx: 0, my: 0, ma: 0, mThen: 'idle', resume: 'idle', destNode: -1, destSite: -1, job: null, cargo: emptyStock(), passengers: [], capW: kind === 'lorry' ? 60 : 0, seats: kind === 'ambulance' ? 4 : kind === 'carrier' ? 10 : 0,
-      fuel: this.rng.range(60, 100), cond: this.rng.range(0.7, 1), wearLeft: this.rng.chance(0.12) ? this.rng.range(800, 6000) : this.rng.range(9000, 40000), lock: -1, committed: -1, epoch: 0, eta: 0, timer: 0, work: 0, hist: [], odo: 0, trips: 0,
+      fuel: this.rng.range(60, 100), cond: this.rng.range(0.7, 1), wearLeft: this.rng.chance(0.12) ? this.rng.range(800, 6000) : this.rng.range(9000, 40000), lock: -1, committed: -1, epoch: 0, eta: 0, timer: 0, work: 0, hist: [], odo: 0, trips: 0, crew: [], crewOut: false,
     };
     this.vehicles.push(v); return v;
   }
@@ -274,6 +276,7 @@ export class World {
     stepTrains(this);
     stepCrossings(this);
     stepVehicles(this);
+    stepCrews(this);
     if (this.tick % 10 === 3) stepDispatch(this);
     stepCommand(this);
     stepSquads(this);

@@ -31,7 +31,7 @@ function blur(w: World, k: number) {
 export function stepControl(w: World) {
   const { CW, CH } = w; const n = CW * CH; const p0 = new Float32Array(n), p1 = new Float32Array(n);
   for (const s of w.soldiers) {
-    if (s.where !== 'field' || s.status !== 'fit' || s.role === 'bearer' || s.task?.type === 'join') continue;
+    if (s.where !== 'field' || s.status !== 'fit' || s.squad < 0 || s.role === 'bearer' || s.task?.type === 'join') continue;
     const q = w.squads[s.squad]; const wgt = (s.role === 'mortar' ? 0.5 : 1) * (0.5 + 0.5 * q.cohesion) * (q.order.type === 'withdraw' ? 0.4 : 1);
     const cx = Math.max(0, Math.min(CW - 1, (s.x / CELL) | 0)), cy = Math.max(0, Math.min(CH - 1, (s.y / CELL) | 0)); const arr = s.faction === 0 ? p0 : p1;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= CW || y >= CH) continue; const d = Math.max(Math.abs(dx), Math.abs(dy)); arr[y * CW + x] += wgt * (d === 0 ? 1 : d === 1 ? 0.55 : 0.2); }

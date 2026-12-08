@@ -41,10 +41,10 @@ function whereText(w: World, s: Soldier): string {
 }
 
 function soldier(w: World, s: Soldier) {
-  let h = `<h3>${esc(s.rank)} ${esc(s.name)}</h3><div class="sub">${fac(s.faction)} · ${s.role === 'nco' ? 'section leader' : s.role === 'lmg' ? 'light machine-gunner' : s.role === 'bearer' ? 'stretcher bearer' : s.role === 'mortar' ? 'mortar crew' : s.role === 'medic' ? 'medic' : s.role === 'signaller' ? 'lineman' : 'rifleman'}</div>`;
+  let h = `<h3>${esc(s.rank)} ${esc(s.name)}</h3><div class="sub">${fac(s.faction)} · ${s.role === 'nco' ? 'section leader' : s.role === 'lmg' ? 'light machine-gunner' : s.role === 'bearer' ? 'stretcher bearer' : s.role === 'mortar' ? 'mortar crew' : s.role === 'medic' ? 'medic' : s.role === 'signaller' ? 'lineman' : s.role === 'driver' ? 'vehicle crew' : s.role === 'porter' ? 'railhead porter' : s.role === 'orderly' ? 'medical orderly' : 'rifleman'}</div>`;
   h += row('Condition', STATUS[s.status] + (s.status === 'serious' ? (s.stabilised ? ', stabilised' : ', not yet treated') : ''));
   h += row('Where', whereText(w, s));
-  if (s.where === 'field' && s.status !== 'dead') h += row('Doing', ACT[s.act] ?? s.act);
+  if (s.where === 'field' && s.status !== 'dead') h += row('Doing', s.squad < 0 ? (s.act === 'carry' ? 'carrying a load' : s.act === 'run' || s.act === 'move' ? 'walking' : s.act === 'aid' ? 'at work' : 'standing by') : ACT[s.act] ?? s.act);
   if (s.squad >= 0) h += row('Section', link(w, R('squad', s.squad)));
   if (s.homeSquad >= 0 && s.homeSquad !== s.squad) h += row('Parent section', link(w, R('squad', s.homeSquad)));
   if (s.where === 'field' && s.status === 'fit' && (s.role === 'rifle' || s.role === 'nco' || s.role === 'lmg')) { h += row('Ammunition', `${s.ammo} rds`); h += row('Under fire', bar(s.supp, 'warn')); }

@@ -91,7 +91,7 @@ export type RefKind = 'soldier' | 'squad' | 'vehicle' | 'train' | 'site' | 'plac
 export interface Ref { k: RefKind; id: number }
 export interface Hist { t: number; text: string; refs?: Ref[] }
 
-export type Role = 'nco' | 'rifle' | 'lmg' | 'medic' | 'bearer' | 'mortar' | 'signaller';
+export type Role = 'nco' | 'rifle' | 'lmg' | 'medic' | 'bearer' | 'mortar' | 'signaller' | 'driver' | 'porter' | 'orderly';
 export type Status = 'fit' | 'light' | 'serious' | 'dead';
 export type Where = 'field' | 'vehicle' | 'ccp' | 'intake' | 'bed' | 'pool' | 'train' | 'evacuated' | 'grave';
 export type Act =
@@ -159,6 +159,7 @@ export interface Vehicle {
   lock: number; committed: number; epoch: number;
   eta: number; timer: number; work: number;
   hist: Hist[]; odo: number; trips: number;
+  crew: number[]; crewOut: boolean; // driver and mate; out of the cab while there is work to do on foot
 }
 
 export interface Train {

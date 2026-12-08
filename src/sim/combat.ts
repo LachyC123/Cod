@@ -178,7 +178,7 @@ export function stepSquads(w: World) {
 
 // ------------------------------------------------------------------ soldiers
 export function wound(w: World, s: Soldier, by: Soldier | null, cause: 'fire' | 'mortar', fromPlace = -1) {
-  if (s.status !== 'fit' || s.where !== 'field') return;
+  if (s.status !== 'fit' || s.where !== 'field' || s.squad < 0) return;
   const r = w.rng.next(); const f = s.faction; const q = s.squad >= 0 ? w.squads[s.squad] : null;
   const dead = r < (cause === 'mortar' ? 0.24 : 0.17), serious = !dead && r < (cause === 'mortar' ? 0.66 : 0.52);
   claim(w, s, -1); s.path = null; s.goalT = -1; s.target = -1; s.supp = 0;
@@ -207,7 +207,7 @@ function acquire(w: World, s: Soldier, q: Squad): number {
   const range = (s.role === 'lmg' ? RANGE.lmg : RANGE.rifle) * w.weather.vis; const gr = Math.ceil(range / 64); const gx = (s.x / 64) | 0, gy = (s.y / 64) | 0;
   const cand: { e: Soldier; d: number }[] = [];
   for (let y = Math.max(0, gy - gr); y <= Math.min(w.GH - 1, gy + gr); y++) for (let x = Math.max(0, gx - gr); x <= Math.min(w.GW - 1, gx + gr); x++) for (const id of w.sgrid[y * w.GW + x]) {
-    const e = w.soldiers[id]; if (e.faction === s.faction || e.status !== 'fit' || e.role === 'bearer') continue;
+    const e = w.soldiers[id]; if (e.faction === s.faction || e.status !== 'fit' || e.role === 'bearer' || e.squad < 0) continue;
     const d = Math.hypot(e.x - s.x, e.y - s.y); if (d > range) continue; cand.push({ e, d });
   }
   if (!cand.length) return -1;
@@ -230,12 +230,16 @@ function fire(w: World, s: Soldier, q: Squad) {
   const lmg = s.role === 'lmg'; const n = lmg ? 3 : 1;
   if (s.ammo < n) { const take = Math.min(lmg ? 60 : 20, q.reserveAmmo); if (take > 0) { q.reserveAmmo -= take; s.ammo += take; s.act = 'reload'; s.actT = 2.5; return; } s.act = 'watch'; return; }
   if (s.mag < n) { s.act = 'reload'; s.actT = lmg ? 4.2 : w.rng.range(2.2, 3.4); s.mag = lmg ? 30 : 5; return; }
+  if (!w.nav.los(s.x, s.y, e.x, e.y)) { s.target = -1; s.act = 'watch'; return; } // he has gone behind something solid: no shot
   const dx = e.x - s.x, dy = e.y - s.y, dist = Math.hypot(dx, dy); const range = (lmg ? RANGE.lmg : RANGE.rifle) * (0.5 + 0.5 * w.weather.vis);
   s.face = Math.atan2(dy, dx); s.ammo -= n; s.mag -= n; w.consume(s.faction, 'ammo', n); w.stats.shots[s.faction] += n; s.lastFire = w.t;
   let cover = w.nav.coverAt(e.x, e.y, s.x, s.y); if (e.act === 'cover') cover = Math.min(0.85, Math.max(cover, 0.3) + 0.15); if (w.t - e.lastMove < 0.5) cover *= 0.35; else { const eq0 = e.squad >= 0 ? w.squads[e.squad] : null; if (eq0 && eq0.dug > 0.05 && eq0.arrived) cover = Math.max(cover, 0.22 + 0.4 * eq0.dug); }
   const rf = Math.max(0.15, Math.min(1, 1.15 - dist / range));
   const p = 0.05 * rf * (1 - cover) * (1 - cover * 0.3) * s.skill * (1 - 0.6 * Math.min(1, s.supp)) * (lmg ? 0.85 : 1);
-  const hit = w.rng.chance(p);
+  // A man keeping his head down behind something solid cannot be hit by rifle fire at all: he can only be kept there.
+  // One who is up and shooting over it shows little more than his head.
+  const still = w.t - e.lastMove >= 0.5, solid = still && cover >= 0.45;
+  const hit = w.rng.chance(solid ? (e.act === 'cover' ? 0 : p * 0.4) : p);
   const mx = hit ? 0 : w.rng.range(-7, 7), my = hit ? 0 : w.rng.range(-7, 7);
   w.pushFx({ type: 'shot', x: s.x + Math.cos(s.face) * 4, y: s.y + Math.sin(s.face) * 4, x2: e.x + mx, y2: e.y + my, hit, faction: s.faction, heavy: lmg });
   const eq = e.squad >= 0 ? w.squads[e.squad] : null;
@@ -268,6 +272,7 @@ export function stepSoldiers(w: World) {
       if (Math.hypot(s.x - c.x, s.y - c.y) < 16) { s.where = 'ccp'; s.whereId = c.id; c.waiting.push(s.id); s.path = null; s.goalT = -1; s.act = 'none'; w.hist(R('soldier', s.id), `Walked back to ${c.name}; waiting for an ambulance.`, [R('site', c.id)]); }
       continue;
     }
+    if (s.squad < 0) continue; // drivers, porters and orderlies: moved by the crews system
     if (s.role === 'bearer') continue; // moved by the medical system
     if (s.role === 'signaller') { if (s.supp > 0.8) s.act = 'cover'; else if (s.act === 'cover') s.act = 'wait'; continue; } // moved by the signals system
     const q = w.squads[s.squad];
@@ -414,7 +419,7 @@ function impact(w: World, sh: Shell) {
     const s = w.soldiers[id]; if (s.status !== 'fit' || s.where !== 'field') continue; const d = Math.hypot(s.x - x, s.y - y); if (d > 38) continue;
     s.supp = Math.min(1.5, s.supp + 0.95 * (1 - d / 40));
     if (s.squad >= 0) w.squads[s.squad].contactT = w.t;
-    if (d < 15) { const cover = w.nav.coverAt(s.x, s.y, x, y); const dg = s.squad >= 0 && w.squads[s.squad].arrived ? w.squads[s.squad].dug : 0; if (w.rng.chance((0.34 * (1 - d / 15) * (1 - cover * 0.6) + 0.04) * (1 - 0.45 * dg))) wound(w, s, null, 'mortar'); }
+    if (d < 15) { const cover = w.nav.coverAt(s.x, s.y, x, y); const dg = s.squad >= 0 && w.squads[s.squad].arrived ? w.squads[s.squad].dug : 0; const down = cover >= 0.45 && (s.act === 'cover' || dg >= 0.5) && d > 5 ? 0.25 : 1; if (w.rng.chance(down * (0.34 * (1 - d / 15) * (1 - cover * 0.6) + 0.04) * (1 - 0.45 * dg))) wound(w, s, null, 'mortar'); }
   }
   for (const v of w.vehicles) { if (v.state === 'disabled') continue; const d = Math.hypot(v.x - x, v.y - y); if (d < 13 && w.rng.chance(0.65)) disable(w, v, 'hit'); }
   for (const c of w.crossings) { if (c.kind !== 'bridge') continue; const p = w.pos(R('crossing', c.id)); if (Math.abs(p.y - y) < 9 && Math.abs(p.x - x) < 30 && w.rng.chance(0.3)) damageCrossing(w, c, 'mortar fire'); }

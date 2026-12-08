@@ -26,6 +26,7 @@ function expectNoDuplicates(w: World) {
     for (const id of s.pool) put(id, `pool:${s.id}`);
   }
   for (const v of w.vehicles) for (const id of v.passengers) put(id, `vehicle:${v.id}`);
+  for (const v of w.vehicles) for (const id of v.crew) if (w.soldiers[id].where === 'vehicle') put(id, `vehicle:${v.id}`); // driver and mate, when in the cab
   for (const t of w.trains) for (const id of t.passengers) put(id, `train:${t.id}`);
   for (const [id, tag] of seen) { const s = w.soldiers[id]; if (`${s.where}:${s.whereId}` !== tag) throw new Error(`t=${w.t}: soldier ${id} listed in ${tag} but records ${s.where}:${s.whereId}`); }
   for (const s of w.soldiers) if (['ccp', 'intake', 'bed', 'pool', 'vehicle', 'train'].includes(s.where) && !seen.has(s.id)) throw new Error(`t=${w.t}: soldier ${s.id} claims ${s.where}:${s.whereId} but no container holds him`);
@@ -249,5 +250,27 @@ describe('7. weather, wire and fieldworks', () => {
   it('weather changes on its own clock and never breaks determinism', () => {
     const a = fresh(), b = fresh(); a.run(1500); for (let i = 0; i < 15000; i++) b.step();
     expect(a.digest()).toBe(b.digest()); expect(a.events.some((e) => e.type === 'weather')).toBe(true);
+  });
+});
+
+describe('8. nobody appears from nowhere, and cover is cover', () => {
+  it('unloading is done by the lorry crew, who climb down and are back aboard before it moves', () => {
+    const w = fresh(); let sawOut = false;
+    for (let i = 0; i < 9000; i++) {
+      w.step();
+      for (const v of w.vehicles) {
+        for (const id of v.crew) { const s = w.soldiers[id]; if (s.where === 'field') { sawOut = true; expect(Math.hypot(s.x - s.px, s.y - s.py)).toBeLessThan(3); } } // walks; never jumps
+        if (v.state === 'driving' && Math.hypot(v.x - v.px, v.y - v.py) > 0.01) for (const id of v.crew) expect(w.soldiers[id].where).toBe('vehicle');
+      }
+    }
+    expect(sawOut).toBe(true);
+  });
+  it('a man keeping down behind hard cover is never hit by rifle fire', () => {
+    const w = fresh(); const before = new Map<number, string>();
+    for (let i = 0; i < 9000; i++) {
+      for (const s of w.soldiers) if (s.where === 'field' && s.status === 'fit' && s.act === 'cover' && w.t - s.lastMove >= 0.6) before.set(s.id, `${s.x},${s.y}`); else before.delete(s.id);
+      const fx0 = w.fxN; w.step(); const shells = w.fx.some((f) => f.n > fx0 && f.type === 'impact');
+      if (!shells) for (const [id] of before) { const s = w.soldiers[id]; if (s.status !== 'fit' && s.woundT === w.t - 0.1) { const shot = w.fx.find((f) => f.n > fx0 && f.type === 'shot' && f.hit && Math.hypot(f.x2! - s.x, f.y2! - s.y) < 1); if (shot) expect(w.nav.coverAt(s.x, s.y, shot.x, shot.y)).toBeLessThan(0.45); } }
+    }
   });
 });

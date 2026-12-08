@@ -190,7 +190,7 @@ function refreshDev() {
 function refreshHud() {
   const w = world; $('clock').textContent = clockStr(w.t); $('day').textContent = weatherLine(w.weather); $('clock').parentElement!.dataset.wx = weatherLine(w.weather).replace(/ · (dry roads|damp ground)$/, '');
   const z = R_.cam.zoom; $('scale').textContent = z < 0.8 ? 'campaign view' : z < 2.4 ? 'town view' : 'close view';
-  const row = (f: 0 | 1) => { let fit = 0, hurt = 0, dead = 0; for (const s of w.soldiers) if (s.faction === f) { if (s.status === 'dead') dead++; else if (s.status === 'fit') { if (s.where === 'field') fit++; } else hurt++; } return `<span class="fac f${f}">${FACTION_SHORT[f]}</span> <b>${fit}</b> in the line · <b>${hurt}</b> wounded · <b>${dead}</b> lost · holds <b>${w.map.landmarks.filter((L) => L.key_ && w.places[L.id].owner === f).length}</b> of ${w.map.landmarks.filter((L) => L.key_).length} key places`; };
+  const row = (f: 0 | 1) => { let fit = 0, hurt = 0, dead = 0; for (const s of w.soldiers) if (s.faction === f && s.squad >= 0) { if (s.status === 'dead') dead++; else if (s.status === 'fit') { if (s.where === 'field') fit++; } else hurt++; } return `<span class="fac f${f}">${FACTION_SHORT[f]}</span> <b>${fit}</b> in the line · <b>${hurt}</b> wounded · <b>${dead}</b> lost · holds <b>${w.map.landmarks.filter((L) => L.key_ && w.places[L.id].owner === f).length}</b> of ${w.map.landmarks.filter((L) => L.key_).length} key places`; };
   $('tally').innerHTML = row(0) + '<br>' + row(1);
   if (w.outcome && $('banner').hidden) { $('banner').hidden = false; $('banner').innerHTML = `${w.outcome.text}<small>The campaign goes on; keep watching, or restart.</small>`; setTimeout(() => ($('banner').hidden = true), 15000); }
 }

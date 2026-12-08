@@ -154,7 +154,7 @@ export class Renderer {
       if (!show) { if (sp) sp.visible = false; continue; }
       if (!sp) { sp = new Sprite(); sp.anchor.set(0.5, 0.62); this.unitLayer.addChild(sp); this.sold.set(s.id, sp); }
       const { pose, frame } = this.pose(s); const dir = Math.round(s.face / (Math.PI / 4)) & 7;
-      sp.texture = this.sprites.soldier(s.faction, s.role, pose, dir, frame); sp.visible = true; sp.x = lerp(s.px, s.x, a); sp.y = lerp(s.py, s.y, a); sp.zIndex = sp.y;
+      sp.texture = this.sprites.soldier(s.faction, s.role === 'driver' || s.role === 'porter' ? 'worker' : s.role, pose, dir, s.act === 'carry' ? 1 : frame); sp.visible = true; sp.x = lerp(s.px, s.x, a); sp.y = lerp(s.py, s.y, a); sp.zIndex = sp.y;
       sp.alpha = s.status === 'dead' ? Math.max(0, 1 - (w.t - s.woundT - 120) / 40) : 1;
       if (s.act === 'carried') sp.visible = false;
     }
@@ -164,10 +164,6 @@ export class Renderer {
 
   private drawSites(w: World, fig: number) {
     const t = this.time; const S = this.sprites;
-    const puppet = (f: number, role: string, ax: number, ay: number, bx: number, by: number, k: number, carry: boolean) => {
-      const ph = (t * 0.32 + k) % 1; const u = ph < 0.5 ? ph * 2 : 2 - ph * 2; const x = lerp(ax, bx, u), y = lerp(ay, by, u); const go = ph < 0.5; const ang = Math.atan2((go ? 1 : -1) * (by - ay), (go ? 1 : -1) * (bx - ax));
-      this.spr(S.soldier(f, role, 'run', Math.round(ang / (Math.PI / 4)) & 7, carry && go ? 1 : Math.floor(t * 6 + k * 9) & 1), x, y, this.unitLayer).anchor.set(0.5, 0.62);
-    };
     for (const s of w.sites) {
       if (s.kind === 'source') continue;
       if (Math.abs(s.x - this.cam.x) > this.viewW / this.cam.zoom / 2 + 200 || Math.abs(s.y - this.cam.y) > this.viewH / this.cam.zoom / 2 + 200) continue;
@@ -176,7 +172,6 @@ export class Renderer {
         const names = ['crateR', 'crateR', 'drum', 'medbox', 'crate'];
         CARGO.forEach((c, row) => { const n = Math.min(9, Math.ceil((s.inv[c] / s.want[c]) * 9)); for (let i = 0; i < 9; i++) this.spr(S.misc(i < n ? (c === 'mortar' ? 'crateR' : names[row]) : 'pallet'), s.x - 8 + i * 7, s.y - 20 + row * 7, this.siteLayer, i < n ? 1 : 0.6).tint = c === 'mortar' && i < n ? 0xc8d0b0 : 0xffffff; });
         const tr = w.trains.find((x) => x.faction === s.faction)!;
-        if (tr.state === 'unloading' && busy) for (let k = 0; k < 4; k++) puppet(s.faction, 'worker', tr.x - w.map.rails[s.faction].dir * (50 + k * 30), tr.y + 9, s.x + 8 + k * 8, s.y - 8 + k * 4, k / 4, true);
         if (w.t - s.noVehicleT < 3 && Math.floor(t * 3) % 2 === 0) this.groundG.rect(s.x + 58, s.y - 22, 4, 4).fill(0xf0b040);
       } else if (s.kind === 'dump') {
         const na = Math.min(6, Math.ceil((s.inv.ammo / Math.max(1, s.want.ammo)) * 6)), ns = Math.min(3, Math.ceil((s.inv.stores / Math.max(1, s.want.stores)) * 3));
@@ -186,18 +181,10 @@ export class Renderer {
         const tube = this.spr(S.misc('mortar'), s.cx, s.cy - 2, this.siteLayer); if (w.t - s.lastFireT < 0.25) tube.y += 1;
         const n = Math.min(6, Math.ceil(s.inv.mortar / 5)); for (let i = 0; i < 6; i++) this.spr(S.misc(i < n ? 'crateR' : 'pallet'), s.cx + 12 + (i % 2) * 7, s.cy - 8 + Math.floor(i / 2) * 7, this.siteLayer, i < n ? 1 : 0.5).tint = i < n ? 0xc8d0b0 : 0xffffff;
       } else if (s.kind === 'hospital') {
-        if (busy) { const b = s.bays[0]; puppet(s.faction, 'orderly', s.x, s.y + 6, b.x, b.y + 5, 0, false); puppet(s.faction, 'orderly', s.x + 4, s.y + 6, b.x + 4, b.y + 6, 0.5, false); }
-        else if (s.wards.length) puppet(s.faction, 'orderly', s.x - 6, s.y + 8, s.x + 14, s.y + 9, (s.id * 0.37) % 1, false);
       }
-      if (busy && (s.kind === 'dump' || s.kind === 'mortar' || s.kind === 'railhead')) for (const b of s.bays) if (b.occ >= 0) { const v = w.vehicles[b.occ]; if (v.state === 'loading' || v.state === 'unloading') { const tx = s.kind === 'mortar' ? s.cx + 14 : s.kind === 'railhead' ? b.x : s.x, ty = s.kind === 'railhead' ? b.y - 22 : s.y + 4; puppet(s.faction, 'worker', v.x - Math.cos(v.ang) * 10, v.y - Math.sin(v.ang) * 10, tx, ty, 0, v.state === 'unloading'); puppet(s.faction, 'worker', v.x - Math.cos(v.ang) * 12, v.y - Math.sin(v.ang) * 12 + 3, tx + 4, ty + 3, 0.5, v.state === 'unloading'); } }
       // real people waiting at this site, drawn where they lie or stand
       let i = 0; for (const id of [...s.waiting, ...s.intake]) { const p = w.soldiers[id]; this.spr(S.soldier(p.faction, p.role, p.status === 'light' ? 'rest' : 'down', 0, 0), s.x + 10 + (i % 6) * 6, s.y + 12 + Math.floor(i / 6) * 6, this.unitLayer); i++; }
       i = 0; for (const id of s.pool) { const p = w.soldiers[id]; this.spr(S.soldier(p.faction, p.role === 'rifle' || p.role === 'nco' || p.role === 'lmg' ? 'bearer' : p.role, i % 3 === 0 ? 'rest' : 'stand', 2, 0), s.x - 8 - (i % 6) * 5, s.y + 16 + Math.floor(i / 6) * 6, this.unitLayer); i++; }
-    }
-    // working parties on the road
-    for (const v of w.vehicles) if (v.state === 'working' && v.job) {
-      if (v.job.type === 'recover') { const d = w.vehicles[v.job.target]; this.spr(S.soldier(v.faction, 'worker', 'crew', 0, 0), d.x + Math.cos(d.ang) * 9, d.y + Math.sin(d.ang) * 9 + 4, this.unitLayer); puppet(v.faction, 'worker', v.x, v.y + 5, d.x, d.y + 6, 0, true); }
-      else if (v.job.type === 'repair') { const p = w.pos(R('crossing', v.job.target)); puppet(v.faction, 'worker', v.x, v.y + 4, p.x, p.y + 2, 0, true); puppet(v.faction, 'worker', v.x, v.y - 2, p.x - 8, p.y - 2, 0.5, true); this.spr(S.soldier(v.faction, 'worker', 'crew', 0, 0), p.x + 5, p.y, this.unitLayer); }
     }
     // level crossing gates, signals
     for (const c of w.crossings) if (c.kind === 'level') { const p = w.pos(R('crossing', c.id)); const closed = c.state === 'closed'; for (const dy of [-22, 22]) { this.groundG.rect(p.x - (closed ? 9 : 1), p.y + dy - 1, closed ? 18 : 2, 2).fill(closed ? 0xd8d2c0 : 0x8a8478); if (closed) { this.groundG.rect(p.x - 5, p.y + dy - 1, 3, 2).fill(0xb83a32); this.groundG.rect(p.x + 2, p.y + dy - 1, 3, 2).fill(0xb83a32); } } if (closed && Math.floor(t * 4) % 2 === 0) this.groundG.rect(p.x + 6, p.y + 18, 2, 2).fill(0xff5040); }
