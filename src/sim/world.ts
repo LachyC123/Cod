@@ -72,7 +72,7 @@ export class World {
       };
       this.sites.push(s); this.siteKey.set(s.key, s.id);
     }
-    m.crossingDefs.forEach((c, i) => { this.crossings.push({ id: i, key: c.key, name: c.name, edge: c.edge, kind: c.kind, place: this.placeKey.get(c.place) ?? -1, rail: c.rail, state: 'open', holder: -1, queue: [], blockedBy: -1, since: 0, knownT: -1, estClear: 0, crew: -1, work: 0, hist: [] }); m.edges[c.edge].crossing = i; });
+    m.crossingDefs.forEach((c, i) => { this.crossings.push({ id: i, key: c.key, name: c.name, edge: c.edge, kind: c.kind, place: this.placeKey.get(c.place) ?? -1, rail: c.rail, state: 'open', holder: -1, queue: [], blockedBy: -1, since: 0, knownT: -1, told: false, estClear: 0, crew: -1, work: 0, hist: [] }); m.edges[c.edge].crossing = i; });
     this.edgeSafe = [new Uint8Array(m.edges.length).fill(1), new Uint8Array(m.edges.length).fill(1)];
     // squads and their men
     for (const d of S.squads) {
@@ -106,7 +106,11 @@ export class World {
     // vehicles
     for (const d of S.vehicles) {
       const v = this.addVehicle(d.name, d.kind, d.faction, this.siteKey.get(d.home)!);
-      if (d.start) {
+      if (d.start && !d.start.node) { // already told off for a job, about to load
+        const to = this.sites[this.siteKey.get(d.start.to)!]; const home = this.sites[v.home]; const man = { ...emptyStock(), ...d.start.cargo };
+        for (const c of CARGO) { home.inv[c] += man[c]; home.reserved[c] += man[c]; }
+        v.job = { type: 'deliver', from: home.id, to: to.id, manifest: man, phase: 'toPickup', target: -1, created: -5, eta0: 0, note: '' };
+      } else if (d.start) {
         const to = this.sites[this.siteKey.get(d.start.to)!]; const home = this.sites[v.home];
         v.job = { type: 'deliver', from: home.id, to: to.id, manifest: { ...emptyStock(), ...d.start.cargo }, phase: 'toDest', target: -1, created: -60, eta0: 0, note: '' };
         for (const c of CARGO) { const q = v.job.manifest[c]; if (q > 0) { home.inv[c] += q; this.move(c, q, R('site', home.id), R('vehicle', v.id), null, `Loaded at ${home.name} before the observer arrived`, -60); } }
@@ -214,7 +218,8 @@ export class World {
     if (e.place >= 0 && !seen.has('place' + e.place)) this.hist(R('place', e.place), text, e.refs);
     return e;
   }
-  pushFx(f: Omit<Fx, 't'>) { if (this.fx.length > 600) this.fx.splice(0, 200); this.fx.push({ ...f, t: this.t } as Fx); }
+  fxN = 0;
+  pushFx(f: Omit<Fx, 't' | 'n'>) { if (this.fx.length > 600) this.fx.splice(0, 200); this.fx.push({ ...f, t: this.t, n: ++this.fxN } as Fx); }
 
   name(r: Ref): string {
     switch (r.k) {

@@ -193,7 +193,7 @@ export interface Crossing {
   id: number; key: string; name: string; edge: number; kind: 'bridge' | 'level'; place: number; rail: number;
   state: 'open' | 'blocked' | 'damaged' | 'closed';
   holder: number; queue: number[];
-  blockedBy: number; since: number; knownT: number; estClear: number; crew: number; work: number;
+  blockedBy: number; since: number; knownT: number; told: boolean; estClear: number; crew: number; work: number;
   hist: Hist[];
 }
 
@@ -212,7 +212,7 @@ export interface GameEvent {
 /** Transient presentation cues. The simulation writes them and never reads them back. */
 export interface Fx {
   type: 'shot' | 'launch' | 'impact' | 'bell' | 'whistle' | 'dust' | 'horn' | 'clank' | 'engine';
-  x: number; y: number; x2?: number; y2?: number; hit?: boolean; faction?: number; heavy?: boolean; t: number;
+  x: number; y: number; x2?: number; y2?: number; hit?: boolean; faction?: number; heavy?: boolean; t: number; n: number;
 }
 
 export const refEq = (a: Ref | null, b: Ref | null) => !!a && !!b && a.k === b.k && a.id === b.id;

@@ -366,7 +366,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
     { key: 'hosp1r', kind: 'hospital', name: 'Karsk Infirmary', faction: 1, x: 306, y: SY - 1, node: 'kInf', place: 'karsk', beds: 16, staff: 6, inv: { medical: 34, fuel: 24 }, want: { medical: 40, fuel: 30 }, bays: [[304, SY, 3.1416], [308, SY, 3.1416]], parks: [[300, SY, 3.1416], [311.5, SY, 3.1416]] },
     { key: 'hosp1', kind: 'hospital', name: "St Orla's Priory Hospital", faction: 1, x: B + 37, y: SY - 12, node: 'priory', place: 'priory', beds: 10, staff: 4, inv: { medical: sm(14), fuel: 20 }, want: { medical: 30, fuel: 30 }, bays: [[B + 33, SY - 10, 0], [B + 33, SY - 7.5, 0]], parks: [[B + 38, SY - 6.5, 0], [B + 41, SY - 10.5, 0]] },
     { key: 'mp1', kind: 'motorpool', name: 'Eastgate motor pool', faction: 1, x: B + 21, y: SY + 8, node: 'eMP', place: 'eastgate', parks: [[B + 19, SY + 8.5, 3.1416], [B + 22.5, SY + 8.5, 3.1416], [B + 19, SY + 10.5, 3.1416]] },
-    { key: 'dump1', kind: 'dump', name: 'Goods Yard dump', faction: 1, x: B - 17, y: RY + 11, node: 'yardGate', place: 'yard', inv: { ammo: sm(150), stores: 22 }, want: { ammo: 260, stores: 40 }, bays: [[B - 20, RY + 12, -1.5708]] },
+    { key: 'dump1', kind: 'dump', name: 'Goods Yard dump', faction: 1, x: B - 17, y: RY + 11, node: 'yardGate', place: 'yard', inv: { ammo: sm(60), stores: 8 }, want: { ammo: 260, stores: 40 }, bays: [[B - 20, RY + 12, -1.5708]] },
     { key: 'mortar1', kind: 'mortar', name: 'Tannery mortar pit', faction: 1, x: tanX - 9, y: tanY + 3, node: 'tannery', place: 'tannery', inv: { mortar: showcase ? 6 : r.int(5, 14) }, want: { mortar: 30 }, bays: [[tanX - 4, tanY + 2, 1.5708]], crewAt: [tanX - 9, tanY + 3] },
     { key: 'ccp1', kind: 'ccp', name: 'Quay aid post', faction: 1, x: B - 10, y: SY + 2.5, node: 'quayJ', place: 'quay', teams: 2, bays: [[B - 8.5, SY + 1.8, 0]] },
     { key: 'dump1s', kind: 'dump', name: "Ferryman's Inn dump", faction: 1, x: rxS - 18, y: SB - 3, node: 'innJ', place: 'inn', inv: { ammo: sm(120), stores: 18 }, want: { ammo: 200, stores: 30 }, bays: [[rxS - 13, SB - 2.6, 0]] },
@@ -402,6 +402,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
   vehicles[3].start = { node: 'eOut', to: 'dump1', cargo: { ammo: 120, stores: 14 }, wearLeft: showcase ? bridgeDist - 30 + 120 : r.range(200, 4000) };
   vehicles[6].start = { node: 'e1', to: 'mortar1', cargo: { mortar: 18 } };
   vehicles[1].start = { node: 'kInf', to: 'hosp1', cargo: { medical: 12, fuel: 8 } };
+  vehicles[4].start = { node: '', to: 'dump1', cargo: { ammo: 70, stores: 10 } };
   vehicles[9].start = { node: 'sJ', to: 'dump0', cargo: { ammo: 90, stores: 10 } };
   vehicles[11].start = { node: 'dunInf', to: 'dump0s', cargo: { ammo: 60, stores: 8 } };
   const V = (name: string, kind: VehicleDef['kind'], faction: Faction, home: string) => vehicles.push({ name, kind, faction, home });

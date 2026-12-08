@@ -180,6 +180,7 @@ export function stepCrossings(w: World) {
       if (c.state === 'closed' && w.tick % 8 === 0) { const p = w.pos(R('crossing', c.id)); w.pushFx({ type: 'bell', x: p.x, y: p.y }); }
       continue;
     }
+    if (c.state !== 'open' && !c.told && w.t >= c.knownT) { c.told = true; w.routeEpoch++; } else if (c.state === 'open') c.told = false;
     for (let i = c.queue.length - 1; i >= 0; i--) { const v = w.vehicles[c.queue[i]]; if (v.waitRef?.k !== 'crossing' || v.waitRef.id !== c.id || (v.state !== 'queued')) c.queue.splice(i, 1); }
     if (c.holder >= 0) { const h = w.vehicles[c.holder]; if (h.lock !== c.id) c.holder = -1; }
     if (c.state === 'open' && c.holder < 0 && c.queue.length) {
@@ -189,7 +190,7 @@ export function stepCrossings(w: World) {
     }
   }
 }
-function atStopLine(w: World, v: Vehicle): boolean { if (v.ri >= v.route.length) return false; const e = w.map.edges[v.route[v.ri].e]; return v.s >= e.len - 9; }
+function atStopLine(w: World, v: Vehicle): boolean { if (v.ri >= v.route.length) return false; const e = w.map.edges[v.route[v.ri].e]; return v.s >= e.len - 9 || (e.crossing >= 0 && v.s <= 1); }
 
 const laneKey = (l: Leg) => l.e * 2 + (l.d > 0 ? 1 : 0);
 
@@ -244,7 +245,11 @@ function drive(w: World, v: Vehicle, lanes: Map<number, Vehicle[]>) {
   const leg = v.route[v.ri]; const e = w.map.edges[leg.e]; const special = (v.kind === 'recovery' || v.kind === 'engineer') && !!v.job && (v.job.type === 'recover' || v.job.type === 'repair');
   let vmax = edgeSpeed(w, e, v); let limit = e.len; let why = ''; let whyRef: Vehicle['waitRef'] = null;
   // a crossing on the current edge that we do not hold (journey began on it)
-  if (e.crossing >= 0 && w.crossings[e.crossing].kind === 'bridge' && v.lock !== e.crossing) { const c = w.crossings[e.crossing]; if (c.holder < 0 && c.state === 'open') { c.holder = v.id; v.lock = c.id; } }
+  if (e.crossing >= 0 && w.crossings[e.crossing].kind === 'bridge' && v.lock !== e.crossing) {
+    const c = w.crossings[e.crossing];
+    if (c.holder < 0 && c.state === 'open' && !c.queue.length) { c.holder = v.id; v.lock = c.id; }
+    else if (!special) { limit = v.s; why = c.state !== 'open' ? `Held at the ${c.name}: crossing closed` : `Waiting to cross the ${c.name} (single lane)`; whyRef = R('crossing', c.id); }
+  }
   // stop line before a crossing
   const next = v.route[v.ri + 1];
   if (next) {
@@ -300,7 +305,7 @@ function drive(w: World, v: Vehicle, lanes: Map<number, Vehicle[]>) {
     const hump = e.crossing >= 0 && w.crossings[e.crossing].kind === 'bridge';
     v.wearLeft -= step * (hump ? 5 : 1) * (1.7 - v.cond);
     if (special && v.job!.type === 'recover') { const tg = w.vehicles[v.job!.target]; if (Math.hypot(tg.x - v.x, tg.y - v.y) < 26) { v.state = 'working'; v.work = 0; v.speed = 0; } }
-    if (v.wearLeft <= 0 && v.state === 'driving') { place(w, v, e, leg); disable(w, v, 'engine failure'); return; }
+    if (v.wearLeft <= 0 && v.state === 'driving' && (!hump || Math.abs(v.s - e.len / 2) < 12)) { place(w, v, e, leg); disable(w, v, 'engine failure'); return; }
     if (v.s >= e.len - 0.01 && v.state === 'driving') { if (advance()) return; }
     if (w.tick % 10 === 0) v.eta = w.t + remainingTime(w, v);
   }

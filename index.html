@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Long Front</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<div id="stage"></div>
+
+<header id="hud">
+  <div class="brand">The Long Front<small id="mapname"></small></div>
+  <div class="clock"><b id="clock">13:40</b><span id="day">first day</span></div>
+  <div class="grp" id="speed">
+    <button id="pause" title="Pause / resume (Space)">❚❚</button>
+    <button data-speed="1" class="on" title="1">1×</button><button data-speed="2" title="2">2×</button><button data-speed="4" title="3">4×</button>
+  </div>
+  <div class="grp" id="overlays">
+    <button data-ov="territory" class="on" title="Territory and front line (T)">Front</button>
+    <button data-ov="supply" title="Stock levels and deliveries (G)">Supply</button>
+    <button data-ov="traffic" title="Roads, queues and closures (R)">Traffic</button>
+    <button data-ov="medical" title="Casualties, beds and ambulances (H)">Medical</button>
+  </div>
+  <div class="grp">
+    <button id="hq0" class="f0" title="Halvern headquarters: orders and reasons">Halvern HQ</button>
+    <button id="hq1" class="f1" title="Karelt headquarters: orders and reasons">Karelt HQ</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="grp">
+    <select id="seed" title="Campaign seed"></select>
+    <button id="restart" title="Restart this campaign">Restart</button>
+  </div>
+  <div class="grp">
+    <button id="mute" title="Mute (M)">♪</button>
+    <input id="vol" type="range" min="0" max="100" value="60" title="Volume">
+  </div>
+</header>
+
+<aside id="left">
+  <section id="director">
+    <h2>Observer's notes <label title="Let the camera go to the most notable scene by itself"><input type="checkbox" id="auto"> take me there</label></h2>
+    <ul id="notes"></ul>
+  </section>
+  <section id="feedbox">
+    <h2>Signals log <label><input type="checkbox" id="feedall"> everything</label></h2>
+    <ul id="feed"></ul>
+  </section>
+</aside>
+
+<aside id="inspector" hidden>
+  <div class="tools"><button id="follow" title="Follow (F, or double-click)">Follow</button><button id="goto">Go to</button><button id="back" title="Previous subject">←</button><button id="close" title="Close (Esc)">×</button></div>
+  <div id="insp"></div>
+</aside>
+
+<div id="minibox"><canvas id="minimap" width="240" height="150"></canvas><div id="scale"></div></div>
+<div id="tally"></div>
+
+<div id="dev" hidden>
+  <h2>Scenario panel <small>development</small></h2>
+  <div class="devrow"><span>Rail delivery</span><button data-dev="rail0">Hold Halvern train</button><button data-dev="rail1">Hold Karelt train</button></div>
+  <div class="devrow"><span>Stone Bridge</span><button data-dev="block">Block</button><button data-dev="reopen">Reopen</button></div>
+  <div class="devrow"><span>Mortar stock</span><button data-dev="mortar1">Empty Karelt pit</button><button data-dev="mortar0">Empty Halvern pit</button></div>
+  <div class="devrow"><span>Patient surge</span><button data-dev="surge0">Halvern school</button><button data-dev="surge1">Karelt priory</button></div>
+  <pre id="audit"></pre>
+</div>
+<button id="devbtn" title="Scenario panel (`)">dev</button>
+
+<div id="hint">
+  <b>You are an observer.</b> Nothing here takes orders from you.
+  Drag to move · wheel or pinch to zoom · click anything to read it · double-click to follow · <kbd>B</kbd> last incident · <kbd>Space</kbd> pause
+  <button id="hintx">Understood</button>
+</div>
+<div id="banner" hidden></div>
+<div id="tip" hidden></div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
