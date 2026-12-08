@@ -1,0 +1,16 @@
+import { World } from '../src/sim/world';
+import { createMap } from '../src/sim/validate';
+import { SHOWCASE_SEED } from '../src/sim/types';
+import { planRoute } from '../src/sim/vehicles';
+const w = new World(SHOWCASE_SEED, createMap(SHOWCASE_SEED));
+const nk = w.nodeKey;
+const show = (f: 0|1, a: string, b: string) => { const p = planRoute(w, f, nk.get(a)!, nk.get(b)!); console.log(w.t, f, a, '->', b, p ? p.time.toFixed(0) + 's via ' + p.route.map(l => { const e = w.map.edges[l.e]; return w.map.nodes[l.d > 0 ? e.b : e.a].key; }).join(',') : 'NONE'); };
+console.log('unsafe for East:', w.map.edges.filter(e => !w.edgeSafe[1][e.id]).map(e => w.map.nodes[e.a].key + '-' + w.map.nodes[e.b].key).join(' '));
+console.log('unsafe for West:', w.map.edges.filter(e => !w.edgeSafe[0][e.id]).map(e => w.map.nodes[e.a].key + '-' + w.map.nodes[e.b].key).join(' '));
+show(1, 'karskYard', 'yardGate'); show(1, 'karskYard', 'tannery'); show(0, 'dunYard', 'dumpW'); show(0,'dunYard','harrowJ'); show(0,'dunYard','thistle');
+w.run(45);
+const c = w.crossings[0]; console.log('stone', c.state, 'known', c.knownT, 'est', c.estClear, 'queue', c.queue.map(i => w.vehicles[i].name));
+show(1, 'karskYard', 'yardGate'); show(1, 'karskYard', 'tannery'); show(1, 'eOut', 'yardGate');
+w.run(555);
+console.log(w.vehicles.map((v) => `${v.name}:${v.state}${v.job ? '/' + v.job.type + '/' + v.job.phase : ''} fuel ${v.fuel.toFixed(0)} at ${v.atSite>=0?w.sites[v.atSite].key:'road'}${v.waitReason ? ' (' + v.waitReason + ')' : ''}`).join('\n'));
+console.log(w.sites.map(s => `${s.key}: ${JSON.stringify(s.inv)} res ${JSON.stringify(s.reserved)} note:${s.shortNote} wait:${s.waiting.length} pool:${s.pool.length}`).join('\n'));
