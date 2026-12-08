@@ -8,7 +8,8 @@ import type { World } from './world';
  *  - `light` drives dusk, night and dawn.
  */
 export function newWeather(w: World): Weather {
-  return { kind: 'overcast', until: w.wrng.range(420, 620), wet: 0.08, light: 1, vis: 1, phase: 'day', hist: [] };
+  const kind = w.wrng.pick(['clear', 'clear', 'overcast', 'overcast', 'rain'] as const); const wet = kind === 'rain' ? w.wrng.range(0.2, 0.6) : w.wrng.range(0, 0.25);
+  return { kind, until: w.wrng.range(200, 620), wet, light: 1, vis: kind === 'rain' ? 0.78 : 1, phase: 'day', hist: [] };
 }
 
 /** 0 = full dark, 1 = full day, from the campaign clock. */

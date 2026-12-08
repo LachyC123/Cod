@@ -29,9 +29,13 @@ npm run dev        # then open the printed address
 | `M` | mute |
 | `` ` `` | scenario panel (development) |
 
-Names underlined in the inspector are links. The quickest way in: open the showcase, click the Karelt
-mortar pit south of the Bridge Quay once it falls silent, and follow the links to the lorry carrying its
-rounds and to whatever is holding that lorry up.
+Names underlined in the inspector are links. On a phone, drag to move, pinch to zoom, tap to read and
+double-tap to follow; the Notes, Log and Map tabs sit along the bottom and `☰` holds the overlays.
+
+Nothing is arranged in advance. Every visit starts a different campaign: which lorries are already on the
+road, what each dump holds, how worn each vehicle is, the weather and how aggressive each headquarters is
+are all drawn from the seed, and everything after that follows from the rules. Add `?seed=1234` to the
+address to see the same campaign again.
 
 ## What runs end to end
 
@@ -65,7 +69,7 @@ rounds and to whatever is holding that lorry up.
   pit. Once located it is shelled, which can wound the crew and cut its fire-control line.
 - **Observer tools.** Clock and speed, minimap, four overlays, linked inspector, signals log with jump,
   observer's notes that give concrete reasons (and only move the camera if you tick the box), sound with
-  mute and volume, and a seed selector with a validated showcase and varied seeds.
+  mute and volume, and a campaign selector.
 
 ## Layout
 
@@ -76,6 +80,6 @@ sound with WebAudio. No assets, services or network access are needed.
 
 ## Not yet built
 
-Sound has been checked for errors but not listened to and balanced. Other seeds reuse the Veldmoor plan
-with jittered terrain, stock and dispositions rather than generating a new town. There are no civilians,
+Sound has been checked for errors but not listened to and balanced. Every campaign uses the Veldmoor plan with varied terrain, stock and dispositions rather than a newly
+generated town. There are no civilians,
 armour or air power, and a campaign does not carry over between sessions.

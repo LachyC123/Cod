@@ -1,3 +1,4 @@
+import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, Sprite, Text, Texture, TextureSource } from 'pixi.js';
 import { paintTerrain } from './painter';
 import { FACTION_COLOR, Sprites, type Pose } from './sprites';

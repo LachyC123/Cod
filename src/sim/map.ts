@@ -343,7 +343,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
   ];
 
   // ---- starting dispositions
-  const sm = (v: number) => (showcase ? v : Math.round(v * r.range(0.7, 1.3)));
+  const sm = (v: number) => Math.round(v * r.range(0.6, 1.35));
   const sites: SiteDef[] = [
     { key: 'src0', kind: 'source', name: 'Halvern Rear Depot (off map)', faction: 0, x: -20, y: RY + 1, node: '', place: '', inv: { ammo: 9000, mortar: 520, fuel: 1600, medical: 700, stores: 1800 } },
     { key: 'src1', kind: 'source', name: 'Karelt Rear Depot (off map)', faction: 1, x: W + 20, y: RY + 1, node: '', place: '', inv: { ammo: 9000, mortar: 520, fuel: 1600, medical: 700, stores: 1800 } },
@@ -356,7 +356,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
     { key: 'hosp0r', kind: 'hospital', name: 'Dunmere Infirmary', faction: 0, x: 68, y: SY - 1, node: 'dunInf', place: 'dunmere', beds: 16, staff: 6, inv: { medical: 34, fuel: 24 }, want: { medical: 40, fuel: 30 }, bays: [[66, SY, 0], [70, SY, 0]], parks: [[74, SY, 0], [77, SY, 0]] },
     { key: 'hosp0', kind: 'hospital', name: 'Schoolhouse Field Hospital', faction: 0, x: B - 82, y: SY - 15, node: 'schoolGate', place: 'school', beds: 10, staff: 4, inv: { medical: sm(16), fuel: 20 }, want: { medical: 30, fuel: 30 }, bays: [[B - 77, SY - 12, 3.1416], [B - 77, SY - 9.5, 3.1416]], parks: [[B - 83, SY - 9.5, 3.1416], [B - 86, SY - 12, 3.1416]] },
     { key: 'dump0', kind: 'dump', name: 'Coal Yard dump', faction: 0, x: B - 65, y: RY + 9, node: 'dumpW', place: 'station', inv: { ammo: sm(170), stores: 28 }, want: { ammo: 260, stores: 40 }, bays: [[B - 64, RY + 10.5, 3.1416]] },
-    { key: 'mortar0', kind: 'mortar', name: 'Vicarage mortar pit', faction: 0, x: B - 47, y: SY + 24, node: 'sGate', place: 'church', inv: { mortar: sm(14) }, want: { mortar: 30 }, bays: [[B - 43, SY + 24, 3.1416]], crewAt: [B - 47, SY + 24] },
+    { key: 'mortar0', kind: 'mortar', name: 'Vicarage mortar pit', faction: 0, x: B - 47, y: SY + 24, node: 'sGate', place: 'church', inv: { mortar: r.int(4, 20) }, want: { mortar: 30 }, bays: [[B - 43, SY + 24, 3.1416]], crewAt: [B - 47, SY + 24] },
     { key: 'ccp0', kind: 'ccp', name: 'Tram Stop aid post', faction: 0, x: B - 52, y: SY - 23, node: 'tramJ', place: 'tram', teams: 2, bays: [[B - 50.5, SY - 22.6, 3.1416]] },
     { key: 'dump0s', kind: 'dump', name: 'Harrow Farm dump', faction: 0, x: hx + 2, y: SB - 6, node: 'harrowJ', place: 'harrow', inv: { ammo: sm(140), stores: 20 }, want: { ammo: 200, stores: 30 }, bays: [[hx + 6, SB - 4, 3.1416]] },
     { key: 'ccp0s', kind: 'ccp', name: 'Harrow Farm aid post', faction: 0, x: hx + 1, y: SB - 3.5, node: 'harrowJ', place: 'harrow', teams: 1, bays: [[hx + 4, SB - 2.5, 3.1416]] },
@@ -367,7 +367,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
     { key: 'hosp1', kind: 'hospital', name: "St Orla's Priory Hospital", faction: 1, x: B + 37, y: SY - 12, node: 'priory', place: 'priory', beds: 10, staff: 4, inv: { medical: sm(14), fuel: 20 }, want: { medical: 30, fuel: 30 }, bays: [[B + 33, SY - 10, 0], [B + 33, SY - 7.5, 0]], parks: [[B + 38, SY - 6.5, 0], [B + 41, SY - 10.5, 0]] },
     { key: 'mp1', kind: 'motorpool', name: 'Eastgate motor pool', faction: 1, x: B + 21, y: SY + 8, node: 'eMP', place: 'eastgate', parks: [[B + 19, SY + 8.5, 3.1416], [B + 22.5, SY + 8.5, 3.1416], [B + 19, SY + 10.5, 3.1416]] },
     { key: 'dump1', kind: 'dump', name: 'Goods Yard dump', faction: 1, x: B - 17, y: RY + 11, node: 'yardGate', place: 'yard', inv: { ammo: sm(60), stores: 8 }, want: { ammo: 260, stores: 40 }, bays: [[B - 20, RY + 12, -1.5708]] },
-    { key: 'mortar1', kind: 'mortar', name: 'Tannery mortar pit', faction: 1, x: tanX - 9, y: tanY + 3, node: 'tannery', place: 'tannery', inv: { mortar: showcase ? 6 : r.int(5, 14) }, want: { mortar: 30 }, bays: [[tanX - 4, tanY + 2, 1.5708]], crewAt: [tanX - 9, tanY + 3] },
+    { key: 'mortar1', kind: 'mortar', name: 'Tannery mortar pit', faction: 1, x: tanX - 9, y: tanY + 3, node: 'tannery', place: 'tannery', inv: { mortar: r.int(4, 20) }, want: { mortar: 30 }, bays: [[tanX - 4, tanY + 2, 1.5708]], crewAt: [tanX - 9, tanY + 3] },
     { key: 'ccp1', kind: 'ccp', name: 'Quay aid post', faction: 1, x: B - 10, y: SY + 2.5, node: 'quayJ', place: 'quay', teams: 2, bays: [[B - 8.5, SY + 1.8, 0]] },
     { key: 'dump1s', kind: 'dump', name: "Ferryman's Inn dump", faction: 1, x: rxS - 18, y: SB - 3, node: 'innJ', place: 'inn', inv: { ammo: sm(120), stores: 18 }, want: { ammo: 200, stores: 30 }, bays: [[rxS - 13, SB - 2.6, 0]] },
     { key: 'ccp1s', kind: 'ccp', name: "Ferryman's Inn aid post", faction: 1, x: rxS - 19, y: SB + 3, node: 'innJ', place: 'inn', teams: 1, bays: [[rxS - 12, SB + 1.5, 0]] },
@@ -398,13 +398,18 @@ export function buildMap(seed: number, attempt = 0): GameMap {
   const lor = (f: Faction, n: number) => `Lorry ${String(n).padStart(2, '0')}`;
   for (let i = 1; i <= 8; i++) vehicles.push({ name: lor(1, i), kind: 'lorry', faction: 1, home: 'rh1' });
   for (let i = 11; i <= 17; i++) vehicles.push({ name: lor(0, i), kind: 'lorry', faction: 0, home: 'rh0' });
-  const bridgeDist = (46 + 7) * TILE; // eOut -> far side of the stone bridge
-  vehicles[3].start = { node: 'eOut', to: 'dump1', cargo: { ammo: 120, stores: 14 }, wearLeft: showcase ? bridgeDist - 30 + 120 : r.range(200, 4000) };
-  vehicles[6].start = { node: 'e1', to: 'mortar1', cargo: { mortar: 18 } };
-  vehicles[1].start = { node: 'kInf', to: 'hosp1', cargo: { medical: 12, fuel: 8 } };
-  vehicles[4].start = { node: '', to: 'dump1', cargo: { ammo: 70, stores: 10 } };
-  vehicles[9].start = { node: 'sJ', to: 'dump0', cargo: { ammo: 90, stores: 10 } };
-  vehicles[11].start = { node: 'dunInf', to: 'dump0s', cargo: { ammo: 60, stores: 8 } };
+  // The observer arrives mid-campaign. Which lorries are already out, carrying what and for whom, is drawn from the
+  // seed; nothing about what happens to them afterwards is arranged.
+  const rearNodes = [['sJ', 'dunInf', 'wGate', 'dunX'], ['eOut', 'e1', 'kInf', 'eMP', 'karskX']];
+  for (const f of [0, 1] as const) {
+    const pool = vehicles.filter((v) => v.faction === f); const dests = sites.filter((d) => d.faction === f && (d.kind === 'dump' || d.kind === 'mortar' || (d.kind === 'hospital' && d.key.length === 5)));
+    const out = r.int(1, 3) + (r.chance(0.5) ? 1 : 0);
+    for (let k = 0; k < out && pool.length && dests.length; k++) {
+      const v = pool.splice(r.int(0, pool.length - 1), 1)[0], d = dests.splice(r.int(0, dests.length - 1), 1)[0];
+      const cargo = d.kind === 'mortar' ? { mortar: r.int(10, 20) } : d.kind === 'hospital' ? { medical: r.int(8, 14), fuel: r.int(4, 10) } : { ammo: r.int(5, 14) * 10, stores: r.int(6, 14) };
+      v.start = { node: k === out - 1 && r.chance(0.5) ? '' : r.pick(rearNodes[f]), to: d.key, cargo };
+    }
+  }
   const V = (name: string, kind: VehicleDef['kind'], faction: Faction, home: string) => vehicles.push({ name, kind, faction, home });
   V('Ambulance 1', 'ambulance', 1, 'hosp1'); V('Ambulance 2', 'ambulance', 1, 'hosp1'); V('Ambulance 3', 'ambulance', 1, 'hosp1r');
   V('Ambulance 21', 'ambulance', 0, 'hosp0'); V('Ambulance 22', 'ambulance', 0, 'hosp0'); V('Ambulance 23', 'ambulance', 0, 'hosp0r');
@@ -420,7 +425,7 @@ export function buildMap(seed: number, attempt = 0): GameMap {
     { name: 'R i v e r   S a l l o w', x: (rx(150) + 8) * TILE, y: 152 * TILE, size: 0 }, { name: "Hangman's Wood", x: (B - 62) * TILE, y: (SY + 54) * TILE, size: 0 },
   ];
   return {
-    seed, name: showcase ? 'Veldmoor Crossing (showcase)' : `Veldmoor variant ${seed}`, W, H, terrain, variant, buildings, props, landmarks: lm, nodes, edges, rails,
+    seed, name: 'the Veldmoor crossings', W, H, terrain, variant, buildings, props, landmarks: lm, nodes, edges, rails,
     crossingDefs, labels, setup: { sites, squads, vehicles }, start: { x: (B - 30) * TILE, y: (SY - 12) * TILE, zoom: 1.6 }, riverX: rx,
   };
 }

@@ -170,7 +170,7 @@ export class World {
       id, name, kind, faction, home, x: park.x, y: park.y, px: park.x, py: park.y, ang: park.a, pang: park.a, state: 'idle', waitReason: '', waitRef: null, waitSince: 0,
       route: [], ri: 0, s: 0, speed: 0, atSite: home, bay: h.parks.indexOf(park) >= 0 ? h.parks.indexOf(park) : h.bays.indexOf(park), bayKind: h.parks.indexOf(park) >= 0 ? 2 : 1,
       mx: 0, my: 0, ma: 0, mThen: 'idle', resume: 'idle', destNode: -1, destSite: -1, job: null, cargo: emptyStock(), passengers: [], capW: kind === 'lorry' ? 60 : 0, seats: kind === 'ambulance' ? 4 : kind === 'carrier' ? 10 : 0,
-      fuel: this.rng.range(60, 100), cond: this.rng.range(0.7, 1), wearLeft: this.rng.range(9000, 40000), lock: -1, committed: -1, epoch: 0, eta: 0, timer: 0, work: 0, hist: [], odo: 0, trips: 0,
+      fuel: this.rng.range(60, 100), cond: this.rng.range(0.7, 1), wearLeft: this.rng.chance(0.12) ? this.rng.range(800, 6000) : this.rng.range(9000, 40000), lock: -1, committed: -1, epoch: 0, eta: 0, timer: 0, work: 0, hist: [], odo: 0, trips: 0,
     };
     this.vehicles.push(v); return v;
   }

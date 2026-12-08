@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>The Long Front</title>
+<meta name="claude:search" content="The Long Front is a top-down pixel-art war simulation that you watch rather than command. Two fictional armies fight over a railway town while supply trains, lorries, ambulances, mortar crews and named soldiers go about their work, and you pan, zoom and tap anything to read what it is doing and why. It looks like a muted period map with small animated figures, and plays like an observer-mode strategy sandbox or ant farm.">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -16,6 +17,8 @@
     <button id="pause" title="Pause / resume (Space)">❚❚</button>
     <button data-speed="1" class="on" title="1">1×</button><button data-speed="2" title="2">2×</button><button data-speed="4" title="3">4×</button>
   </div>
+  <button id="menubtn" title="More controls">☰</button>
+  <div id="more">
   <div class="grp" id="overlays">
     <button data-ov="territory" class="on" title="Territory and front line (T)">Front</button>
     <button data-ov="supply" title="Stock levels and deliveries (G)">Supply</button>
@@ -36,7 +39,11 @@
     <button id="mute" title="Mute (M)">♪</button>
     <input id="vol" type="range" min="0" max="100" value="60" title="Volume">
   </div>
+  <button id="devbtn2">Scenario panel</button>
+  </div>
 </header>
+
+<nav id="tabs"><button data-tab="notes">Notes</button><button data-tab="log">Log</button><button data-tab="map">Map</button></nav>
 
 <aside id="left">
   <section id="director">
@@ -71,7 +78,8 @@
 
 <div id="hint">
   <b>You are an observer.</b> Nothing here takes orders from you.
-  Drag to move · wheel or pinch to zoom · click anything to read it · double-click to follow · <kbd>B</kbd> last incident · <kbd>Space</kbd> pause
+  <span class="desk">Drag to move · wheel to zoom · click anything to read it · double-click to follow · <kbd>B</kbd> last incident · <kbd>Space</kbd> pause</span>
+  <span class="touch">Drag to move · pinch to zoom · tap anything to read it · double-tap to follow it.</span>
   <button id="hintx">Understood</button>
 </div>
 <div id="banner" hidden></div>

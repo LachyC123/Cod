@@ -16,7 +16,7 @@ export const scenario = {
   /** Close the stone bridge: disable a vehicle that is on it, otherwise damage the span. */
   blockBridge(w: World, key = 'stone') {
     const c = w.crossings.find((x) => x.key === key)!; if (c.state !== 'open') return;
-    const on = w.vehicles.find((v) => v.lock === c.id && v.state !== 'disabled' && v.atSite < 0);
+    const on = w.vehicles.find((v) => v.lock === c.id && v.state !== 'disabled' && v.atSite < 0 && v.route[v.ri]?.e === c.edge && v.s > 4);
     if (on) disable(w, on, 'engine failure'); else damageCrossing(w, c, 'a demolition charge');
   },
   /** Reopen it at once: finish whatever repair is outstanding. */

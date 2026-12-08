@@ -170,9 +170,14 @@ function dispatchCarrier(w: World, f: Faction) {
 }
 
 function dispatchRepairs(w: World, f: Faction) {
-  for (const d of w.vehicles) {
-    if (d.faction !== f || d.state !== 'disabled' || w.t - d.waitSince < 16) continue;
-    if (w.vehicles.some((x) => x.job?.type === 'recover' && x.job.target === d.id)) continue;
+  // a vehicle stuck on a bridge is holding up everyone behind it, so it is seen to first
+  const down = w.vehicles.filter((d) => d.faction === f && d.state === 'disabled').sort((x, y) => (y.lock >= 0 ? 1 : 0) - (x.lock >= 0 ? 1 : 0) || x.waitSince - y.waitSince);
+  for (const d of down) {
+    if (w.t - d.waitSince < 16) continue;
+    const helper = w.vehicles.find((x) => x.job?.type === 'recover' && x.job.target === d.id);
+    // with no recovery truck at work on it, the driver and his mate get it going themselves, slowly
+    if ((!helper || helper.state === 'disabled') && w.t - d.waitSince > (d.waitReason === 'hit' ? 430 : 250) + ((d.id * 37) % 120)) { restore(w, d, 'Its own crew, after a long roadside repair,'); continue; }
+    if (helper) continue;
     const rv = w.vehicles.find((x) => x.kind === 'recovery' && x.faction === f && free(x)); if (!rv) continue;
     let ok = false;
     if (d.atSite >= 0 || !d.route.length || d.ri >= d.route.length) ok = sendToNode(w, rv, d.atSite >= 0 ? w.sites[d.atSite].node : d.destNode);

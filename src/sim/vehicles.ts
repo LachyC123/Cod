@@ -304,7 +304,7 @@ function drive(w: World, v: Vehicle, lanes: Map<number, Vehicle[]>) {
     v.speed = Math.min(vmax, v.speed + 30 * DT, room / DT * 0.5 + 4);
     const step = Math.min(room, v.speed * DT); v.s += step; v.odo += step; v.fuel = Math.max(0, v.fuel - step * 0.012);
     const hump = e.crossing >= 0 && w.crossings[e.crossing].kind === 'bridge';
-    v.wearLeft -= step * (hump ? 5 : 1) * (1.7 - v.cond) * (1 + 0.45 * w.weather.wet);
+    v.wearLeft -= step * (hump ? 3 : 1) * (1.7 - v.cond) * (1 + 0.45 * w.weather.wet);
     if (special && v.job!.type === 'recover') { const tg = w.vehicles[v.job!.target]; if (Math.hypot(tg.x - v.x, tg.y - v.y) < 26) { v.state = 'working'; v.work = 0; v.speed = 0; } }
     if (v.wearLeft <= 0 && v.state === 'driving' && (!hump || Math.abs(v.s - e.len / 2) < 12)) { place(w, v, e, leg); disable(w, v, 'engine failure'); return; }
     if (v.s >= e.len - 0.01 && v.state === 'driving') { if (advance()) return; }

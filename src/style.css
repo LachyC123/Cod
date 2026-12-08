@@ -108,9 +108,29 @@ table.stock tr.low td { color: var(--bad); }
   #minimap { width: 176px; height: 110px; } #tally { display: none; }
   .brand small, .clock span { display: none; }
 }
-@media (max-width: 640px) {
-  #left { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; height: 124px; flex-direction: row; }
-  #left section { flex: 1 1 0; max-height: none; } #minibox { display: none; }
-  #inspector { top: 46px; left: 8px; right: 8px; width: auto; max-height: 44%; }
-  #devbtn, #dev { bottom: 140px; }
+#menubtn, #tabs, #devbtn2, #hint .touch { display: none; }
+#more { display: contents; }
+@media (max-width: 760px), (pointer: coarse) and (max-height: 520px) {
+  #hud { gap: 6px; padding: 0 6px; height: 44px; overflow: visible; }
+  .brand, .spacer, #tally, #tip, #devbtn, #scale, #hint .desk, .clock span { display: none; }
+  #hint .touch { display: inline; }
+  .clock { padding: 0 8px; flex-direction: column; } .clock::after { content: attr(data-wx); font-size: 10px; color: var(--dim); font-style: italic; margin-top: -3px; }
+  button, select { padding: 7px 11px; font-size: 14px; }
+  #menubtn { display: block; margin-left: auto; }
+  #more { display: none; position: fixed; top: 44px; left: 0; right: 0; background: #1a1e1bf5; border-bottom: 1px solid var(--edge); padding: 10px 8px; flex-wrap: wrap; gap: 10px; z-index: 6; }
+  body.menu #more { display: flex; } #devbtn2 { display: block; }
+  #tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #1a1e1b; border-top: 1px solid var(--edge); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #tabs button { flex: 1; height: 44px; border: none; border-right: 1px solid var(--line); border-radius: 0; letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; }
+  #left { display: contents; }
+  #left section, #minibox, #inspector, #dev { position: fixed; left: 0; right: 0; bottom: calc(44px + env(safe-area-inset-bottom, 0px)); top: auto; width: auto; max-height: 44vh; border-left: none; border-right: none; }
+  #left section, #minibox { display: none; }
+  #left #director { max-height: 44vh; }
+  body[data-tab='notes']:not(.insp) #director, body[data-tab='log']:not(.insp) #feedbox { display: flex; }
+  body[data-tab='map']:not(.insp) #minibox { display: block; text-align: center; }
+  #minimap { width: 100%; height: auto; max-height: 40vh; }
+  #notes li, #feed li { padding-top: 8px; padding-bottom: 8px; }
+  #inspector { padding: 0 12px 12px; } #inspector .tools button { padding: 6px 12px; font-size: 14px; }
+  #insp .row, .men li { padding: 4px 0; }
+  #hint { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 20px); }
+  #banner { top: 56px; width: calc(100% - 20px); font-size: 14px; padding: 10px 14px; }
 }

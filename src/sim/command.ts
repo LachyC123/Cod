@@ -12,7 +12,7 @@ export interface Commander {
 }
 
 export function newCommander(w: World, f: Faction): Commander {
-  return { faction: f, inbox: [], nextT: 10 + f * 7, known: w.places.map((p) => ({ owner: p.owner, enemy: 0, t: 0 })), lastAttack: {}, aggression: f === 0 ? 0.55 : 0.65, log: [] };
+  return { faction: f, inbox: [], nextT: 10 + f * 7, known: w.places.map((p) => ({ owner: p.owner, enemy: 0, t: 0 })), lastAttack: {}, aggression: w.wrng.range(0.45, 0.75), log: [] };
 }
 
 /** A squad's runner carries a situation report back. It arrives late and describes only what the squad could see. */

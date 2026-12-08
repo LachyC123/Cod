@@ -15,10 +15,11 @@ let sel: Sel | null = null; const trail: Sel[] = [];
 const isRef = (s: Sel | null): s is Ref => !!s && s.k !== 'hq';
 
 // ---------------------------------------------------------------- campaign
-const SEEDS: [number, string][] = [[SHOWCASE_SEED, 'Showcase — Veldmoor'], [1101, 'Seed 1101'], [2313, 'Seed 2313'], [3520, 'Seed 3520'], [5099, 'Seed 5099'], [-1, 'Random seed…']];
+const SEEDS: [number, string][] = [[-1, 'New random campaign…'], [SHOWCASE_SEED, 'Campaign 4207'], [1101, 'Campaign 1101'], [2313, 'Campaign 2313']];
+const randomSeed = () => 1000 + Math.floor(Math.random() * 9000);
 function start(seed: number) {
   world = new World(seed, createMap(seed)); R_.setWorld(world); acc = 0; sel = null; trail.length = 0; feedN = -1; noteKey = ''; incidentI = -1; miniBase = null;
-  $('inspector').hidden = true; $('banner').hidden = true; $('tip').hidden = true; setPaused(false); $('mapname').textContent = seed === SHOWCASE_SEED ? 'the Veldmoor crossings' : `${world.map.name} · seed ${seed}`;
+  $('inspector').hidden = true; document.body.classList.remove('insp'); $('banner').hidden = true; $('tip').hidden = true; setPaused(false); $('mapname').textContent = `${world.map.name} · campaign ${seed}`;
   (window as any).__lf = { world, renderer: R_, select, scenario, setSpeed, setPaused };
 }
 function setPaused(p: boolean) { paused = p; $('pause').classList.toggle('on', p); $('pause').textContent = p ? '▶' : '❚❚'; }
@@ -29,7 +30,7 @@ const MINZ: Record<string, number> = { line: 1.6, soldier: 2.8, vehicle: 2, site
 function select(s: Sel | null, o: { jump?: boolean; keep?: boolean } = {}) {
   if (s && sel && !o.keep && !(s.k === sel.k && s.id === sel.id)) { trail.push(sel); if (trail.length > 40) trail.shift(); }
   const wasFollowing = !!R_.follow; sel = s; R_.selected = isRef(s) ? s : null; R_.follow = null;
-  $('inspector').hidden = !s; if (!s) return;
+  $('inspector').hidden = !s; document.body.classList.toggle('insp', !!s); if (!s) return;
   if (isRef(s) && o.jump) { const p = R_.refPos(s); R_.jumpTo(p.x, p.y, Math.max(R_.cam.zoom, MINZ[s.k])); if (wasFollowing && canFollow(s)) R_.follow = s; }
   inspHtml = ''; refreshInspector(); $('inspector').scrollTop = 0;
 }
@@ -90,7 +91,8 @@ let muted = false; function toggleMute() { muted = !muted; audio.setMuted(muted)
 $('mute').onclick = () => { audio.resume(); toggleMute(); };
 $<HTMLInputElement>('vol').oninput = (e) => { audio.resume(); audio.setVolume(+(e.target as HTMLInputElement).value / 100); };
 const seedSel = $<HTMLSelectElement>('seed'); for (const [v, n] of SEEDS) seedSel.add(new Option(n, String(v)));
-seedSel.onchange = () => { let v = +seedSel.value; if (v < 0) { v = 1000 + Math.floor(Math.random() * 9000); seedSel.add(new Option(`Seed ${v}`, String(v)), seedSel.options.length - 1); seedSel.value = String(v); } start(v); };
+const pickSeed = (v: number) => { if (![...seedSel.options].some((o) => o.value === String(v))) seedSel.add(new Option(`Campaign ${v}`, String(v))); seedSel.value = String(v); };
+seedSel.onchange = () => { let v = +seedSel.value; if (v < 0) { v = randomSeed(); pickSeed(v); } start(v); };
 $('restart').onclick = () => start(world.seed);
 $('hintx').onclick = () => { $('hint').remove(); try { localStorage.setItem('lf-hint', '1'); } catch { /* private mode */ } };
 try { if (localStorage.getItem('lf-hint')) $('hint').remove(); } catch { /* private mode */ }
@@ -163,7 +165,10 @@ mini.addEventListener('pointerdown', (e) => { mini.setPointerCapture(e.pointerId
 
 // ---------------------------------------------------------------- scenario panel
 function toggleDev() { $('dev').hidden = !$('dev').hidden; refreshDev(); }
-$('devbtn').onclick = toggleDev;
+$('devbtn').onclick = toggleDev; $('devbtn2').onclick = () => { document.body.classList.remove('menu'); toggleDev(); };
+$('menubtn').onclick = () => document.body.classList.toggle('menu');
+stage.addEventListener('pointerdown', () => document.body.classList.remove('menu'));
+document.querySelectorAll<HTMLElement>('#tabs [data-tab]').forEach((b) => (b.onclick = () => { const t = b.dataset.tab!; if (sel) select(null); document.body.dataset.tab = document.body.dataset.tab === t ? '' : t; document.querySelectorAll('#tabs [data-tab]').forEach((x) => x.classList.toggle('on', (x as HTMLElement).dataset.tab === document.body.dataset.tab)); }));
 $('dev').addEventListener('click', (e) => {
   const k = (e.target as HTMLElement).dataset?.dev; if (!k) return; const w = world;
   if (k === 'rail0' || k === 'rail1') { const f = k === 'rail0' ? 0 : 1; scenario.holdRail(w, f, !w.dev.railHold[f]); }
@@ -183,7 +188,7 @@ function refreshDev() {
 
 // ---------------------------------------------------------------- main loop
 function refreshHud() {
-  const w = world; $('clock').textContent = clockStr(w.t); $('day').textContent = weatherLine(w.weather);
+  const w = world; $('clock').textContent = clockStr(w.t); $('day').textContent = weatherLine(w.weather); $('clock').parentElement!.dataset.wx = weatherLine(w.weather).replace(/ · (dry roads|damp ground)$/, '');
   const z = R_.cam.zoom; $('scale').textContent = z < 0.8 ? 'campaign view' : z < 2.4 ? 'town view' : 'close view';
   const row = (f: 0 | 1) => { let fit = 0, hurt = 0, dead = 0; for (const s of w.soldiers) if (s.faction === f) { if (s.status === 'dead') dead++; else if (s.status === 'fit') { if (s.where === 'field') fit++; } else hurt++; } return `<span class="fac f${f}">${FACTION_SHORT[f]}</span> <b>${fit}</b> in the line · <b>${hurt}</b> wounded · <b>${dead}</b> lost · holds <b>${w.map.landmarks.filter((L) => L.key_ && w.places[L.id].owner === f).length}</b> of ${w.map.landmarks.filter((L) => L.key_).length} key places`; };
   $('tally').innerHTML = row(0) + '<br>' + row(1);
@@ -205,8 +210,8 @@ function frame(now: number) {
 
 (async () => {
   await R_.init(stage);
-  const q = new URLSearchParams(location.search); const seed = +(q.get('seed') ?? SHOWCASE_SEED) || SHOWCASE_SEED;
-  if (!SEEDS.some((s) => s[0] === seed)) seedSel.add(new Option(`Seed ${seed}`, String(seed)), seedSel.options.length - 1);
-  seedSel.value = String(seed); start(seed); if (q.has('dev')) toggleDev();
+  // every visit is a different campaign unless a seed is asked for; nothing in any of them is arranged in advance
+  const q = new URLSearchParams(location.search); const seed = +(q.get('seed') ?? 0) || randomSeed();
+  pickSeed(seed); start(seed); if (q.has('dev')) toggleDev();
   requestAnimationFrame(frame);
 })();
