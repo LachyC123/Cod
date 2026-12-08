@@ -1,0 +1,71 @@
+# The Long Front
+
+A top-down pixel-art war simulation you watch rather than command. Two fictional armies, the Halvern
+Commonwealth and the Karelt Directorate, fight over the railway town of Veldmoor and its river crossings.
+Every soldier, lorry, train, crate of ammunition and hospital bed is a real entity in one simulation;
+the story on screen is whatever those entities do.
+
+## Run it
+
+```
+npm install
+npm run dev        # then open the printed address
+```
+
+`npm run build` makes a static bundle in `dist/`; `npm test` runs the acceptance tests;
+`npx vite-node tests/smoke.ts 300 2` prints a headless timeline of the first 300 seconds.
+
+## Watching
+
+| | |
+|---|---|
+| Drag / `WASD` | move the camera |
+| Wheel / pinch | zoom about the cursor: campaign, town and close views of the same world |
+| Click | read anything: soldier, section, vehicle, train, depot, mortar, hospital, bridge, place |
+| Double-click / `F` | follow it |
+| `B` | return to the last incident (press again for the one before) |
+| `Space`, `1` `2` `3` | pause, 1×, 2×, 4× |
+| `T` `G` `R` `H` | front, supply, traffic and medical overlays |
+| `M` | mute |
+| `` ` `` | scenario panel (development) |
+
+Names underlined in the inspector are links. The quickest way in: open the showcase, click the Karelt
+mortar pit south of the Bridge Quay once it falls silent, and follow the links to the lorry carrying its
+rounds and to whatever is holding that lorry up.
+
+## What runs end to end
+
+- **Supply chain.** Base depot → supply train → railhead stacks → lorry → forward dump or mortar pit →
+  section reserve → the individual rifleman's pouches. Five cargo types. Every movement is a debit and a
+  credit in one ledger (`World.move`), stock promised to a job is reserved so it cannot be promised twice,
+  deliveries leave receipts, and the scenario panel shows a live audit that must read zero drift.
+- **Transport.** Road graph with following distance, loading bays, single-lane bridges with a fair queue
+  (ambulances first), level crossings that close for trains, fuel, wear and breakdowns. Dispatchers learn of
+  a closure after a delay and only then route new traffic round it; vehicles already queued stay queued.
+  Recovery trucks clear breakdowns and engineers repair damaged spans.
+- **Close combat.** Sections of named men who spot, take cover, bound forward, fire, reload, get
+  suppressed, run out of ammunition and send a runner to the dump. Mortar crews answer calls for fire with a
+  visible launch, flight time and impact, and stop when the pit is empty.
+- **Front line.** Control is a field built from sustained presence; places change hands and the front is
+  the contour of that field. Each place keeps a record of what happened before it fell.
+- **Command.** Each headquarters works from runners' reports that arrive late, issues stable orders with a
+  written reason, and withdraws orders its sections report as impractical.
+- **Casualties.** Wounded men persist: first aid, stretcher party, aid post, ambulance, hospital bed and
+  recovery, diversion to the rear infirmary when the forward hospital is full, then the replacement pool
+  and a troop carrier back to a section. Any one of them can be followed the whole way.
+- **Observer tools.** Clock and speed, minimap, four overlays, linked inspector, signals log with jump,
+  observer's notes that give concrete reasons (and only move the camera if you tick the box), sound with
+  mute and volume, and a seed selector with a validated showcase and varied seeds.
+
+## Layout
+
+`src/sim` is the simulation and has no rendering code; it advances in fixed 0.1 s steps from a seed and is
+deterministic whatever the camera does. `src/render` draws it with PixiJS (terrain and sprites are painted
+procedurally at start-up). `src/ui` and `src/main.ts` are the HTML interface. `src/audio` synthesises
+sound with WebAudio. No assets, services or network access are needed.
+
+## Not yet built
+
+Sound has been checked for errors but not listened to and balanced. Other seeds reuse the Veldmoor plan
+with jittered terrain, stock and dispositions rather than generating a new town. There are no civilians,
+weather, night, armour or air power, and a campaign does not carry over between sessions.

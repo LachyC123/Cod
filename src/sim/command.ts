@@ -104,7 +104,7 @@ function decide(w: World, c: Commander) {
       }
     }
     if (best && best.sc > 2.2) {
-      const L = LM[best.target], k = c.known[best.target]; const seen = k.t <= 0 ? 'there are no recent reports from it' : `reports from ${age(w, k.t)} show it ${k.enemy === 0 ? (k.owner === -1 ? 'unheld' : 'quiet') : `held by about ${k.enemy} men`}`;
+      const L = LM[best.target], k = c.known[best.target]; const seen = k.t <= 0 ? 'there are no recent reports from it' : `reports from ${age(w, k.t)} show it ${k.enemy === 0 ? (k.owner === -1 ? 'unheld' : 'quiet') : `held by about ${k.enemy} ${k.enemy === 1 ? "man" : "men"}`}`;
       if (best.backfill) setOrder(w, best.backfill, 'hold', best.from.order.place, `Take over ${LM[best.from.order.place].name} while ${best.from.name} attacks ${L.name}.`);
       setOrder(w, best.from, 'attack', best.target, `Seize ${L.name}: ${seen}.`, -1, 2); c.lastAttack[sector] = w.t; say(`Ordered ${best.from.name} to attack ${L.name}.`);
     }

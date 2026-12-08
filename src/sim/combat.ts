@@ -96,7 +96,7 @@ export function stepSquads(w: World) {
     const contact = w.t - q.contactT < 9;
     q.fatigue = Math.max(0, Math.min(1, q.fatigue + (contact ? 0.004 : q.order.type === 'reserve' ? -0.006 : -0.0015)));
     q.losses = q.losses.filter((t) => w.t - t < 70);
-    const target = (fit.length / q.nominal) * 0.55 + 0.45 - sup * 0.35 - q.losses.length * 0.09 - q.fatigue * 0.15 - (q.hungry ? 0.06 : 0);
+    const target = (fit.length / q.nominal) * 0.55 + 0.45 - sup * 0.35 - q.losses.length * 0.075 - q.fatigue * 0.15 - (q.hungry ? 0.06 : 0);
     q.cohesion = Math.max(0, Math.min(1, q.cohesion + (target - q.cohesion) * 0.2));
     // rations
     q.storesT -= 1; if (q.storesT <= 0) { q.storesT = 40; const d = w.sites[q.dump]; if (d.inv.stores >= 1 && w.places[d.place]?.owner !== 1 - f) { w.use(d, 'stores', 1, R('squad', q.id), `Rations drawn by ${q.name}`); q.hungry = false; } else q.hungry = true; }
@@ -137,7 +137,7 @@ export function stepSquads(w: World) {
       else if (q.cohesion < 0.42) q.impractical = `Attack on ${L.name} has stalled: the squad is shaken and pinned.`;
       else if (low) q.impractical = `Cannot press the attack on ${L.name}: almost out of ammunition.`;
     }
-    if (contact && q.order.type !== 'withdraw' && w.t - q.order.t > 20 && (q.cohesion < 0.27 || (fit.length <= 2 && q.nominal >= 6))) {
+    if (contact && q.order.type !== 'withdraw' && w.t - q.order.t > 45 && (q.cohesion < 0.27 || (fit.length <= 2 && q.nominal >= 6))) {
       const from = w.map.landmarks[q.at]; let rear = from.rear[f]; if (rear >= 0 && w.places[rear].owner === 1 - f) rear = -1;
       if (rear >= 0 && rear !== q.order.place) {
         const why = `Lost cohesion under fire at ${from.name} (${fit.length} of ${q.nominal} fit).`;
@@ -220,7 +220,7 @@ function fire(w: World, s: Soldier, q: Squad) {
   s.face = Math.atan2(dy, dx); s.ammo -= n; s.mag -= n; w.consume(s.faction, 'ammo', n); w.stats.shots[s.faction] += n; s.lastFire = w.t;
   let cover = w.nav.coverAt(e.x, e.y, s.x, s.y); if (e.act === 'cover') cover = Math.min(0.85, Math.max(cover, 0.3) + 0.15); if (w.t - e.lastMove < 0.5) cover *= 0.35;
   const rf = Math.max(0.15, Math.min(1, 1.15 - dist / range));
-  const p = 0.085 * rf * (1 - cover) * (1 - cover * 0.3) * s.skill * (1 - 0.6 * Math.min(1, s.supp)) * (lmg ? 0.85 : 1);
+  const p = 0.05 * rf * (1 - cover) * (1 - cover * 0.3) * s.skill * (1 - 0.6 * Math.min(1, s.supp)) * (lmg ? 0.85 : 1);
   const hit = w.rng.chance(p);
   const mx = hit ? 0 : w.rng.range(-7, 7), my = hit ? 0 : w.rng.range(-7, 7);
   w.pushFx({ type: 'shot', x: s.x + Math.cos(s.face) * 4, y: s.y + Math.sin(s.face) * 4, x2: e.x + mx, y2: e.y + my, hit, faction: s.faction, heavy: lmg });

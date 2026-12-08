@@ -75,6 +75,7 @@ a.ref:hover { color: #fff; text-decoration-style: solid; }
 .bar i { display: block; height: 100%; background: var(--ok); } .bar.warn i { background: var(--warn); } .bar.bad i { background: var(--bad); }
 .men li { padding: 2px 0; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .men li span { color: var(--dim); font-size: 12px; text-align: right; }
+.men li > a.ref:first-child { white-space: nowrap; }
 ol.men { counter-reset: q; } ol.men li::before { counter-increment: q; content: counter(q) '.'; color: var(--dim); }
 .men li.st-dead a { color: #8d8676; text-decoration: line-through; } .men li.st-serious a { color: #ffb0a0; } .men li.st-light a { color: #f3c98a; }
 .hist li { padding: 2px 0 3px; border-bottom: 1px dotted #33362f; line-height: 1.35; }

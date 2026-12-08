@@ -17,7 +17,7 @@ const isRef = (s: Sel | null): s is Ref => !!s && s.k !== 'hq';
 const SEEDS: [number, string][] = [[SHOWCASE_SEED, 'Showcase — Veldmoor'], [1101, 'Seed 1101'], [2313, 'Seed 2313'], [3520, 'Seed 3520'], [5099, 'Seed 5099'], [-1, 'Random seed…']];
 function start(seed: number) {
   world = new World(seed, createMap(seed)); R_.setWorld(world); acc = 0; sel = null; trail.length = 0; feedN = -1; noteKey = ''; incidentI = -1; miniBase = null;
-  $('inspector').hidden = true; $('banner').hidden = true; $('mapname').textContent = seed === SHOWCASE_SEED ? 'the Veldmoor crossings' : `${world.map.name} · seed ${seed}`;
+  $('inspector').hidden = true; $('banner').hidden = true; $('tip').hidden = true; setPaused(false); $('mapname').textContent = seed === SHOWCASE_SEED ? 'the Veldmoor crossings' : `${world.map.name} · seed ${seed}`;
   (window as any).__lf = { world, renderer: R_, select, scenario, setSpeed, setPaused };
 }
 function setPaused(p: boolean) { paused = p; $('pause').classList.toggle('on', p); $('pause').textContent = p ? '▶' : '❚❚'; }

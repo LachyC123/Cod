@@ -148,7 +148,7 @@ function site(w: World, s: Site) {
   } else {
     h += stockTable(w, s);
     if (s.kind === 'railhead') {
-      const tr = w.trains.find((t) => t.faction === s.faction)!; h += row('Train', link(w, R('train', tr.id)) + ' — ' + tr.state);
+      const tr = w.trains.find((t) => t.faction === s.faction)!; h += row('Train', link(w, R('train', tr.id)) + ' — ' + { offmap: 'away down the line', inbound: 'running in', held: 'held at the signal', unloading: 'unloading at the platform', outbound: 'pulling out' }[tr.state]);
       const here = w.vehicles.filter((v) => v.atSite === s.id); const idle = here.filter((v) => v.kind === 'lorry' && !v.job).length;
       h += row('Lorries here', `${here.filter((v) => v.kind === 'lorry').length} (${idle} without a job)`);
       if (w.t - s.noVehicleT < 30) h += '<div class="alert">Stock is waiting on the platform, but no lorry is free to carry it.</div>';

@@ -57,7 +57,7 @@ export function stepControl(w: World) {
       const prev = P.owner; const was: Faction = (prev as number) === 1 ? 1 : 0; P.owner = owner; P.since = w.t; P.flips++;
       if (owner >= 0) {
         const recent = P.hist.filter((h) => w.t - h.t < 200); const cas = recent.filter((h) => /wounded|killed/.test(h.text)).length; const wd = recent.filter((h) => /withdrew/.test(h.text)).length; const mort = recent.filter((h) => /mortar|firing on/.test(h.text)).length;
-        const why = [wd ? `${wd} defending squad${wd > 1 ? 's' : ''} withdrew` : '', cas ? `${cas} men were hit there in the last twenty minutes` : '', mort ? 'it was under mortar fire' : ''].filter(Boolean).join('; ');
+        const why = [wd ? `${wd} defending squad${wd > 1 ? 's' : ''} withdrew` : '', cas ? `${cas} ${cas === 1 ? "man was" : "men were"} hit there in the last twenty minutes` : '', mort ? 'it was under mortar fire' : ''].filter(Boolean).join('; ');
         const holders = w.squads.filter((q) => q.faction === owner && q.kind === 'rifle' && Math.hypot(q.cx - L.x, q.cy - L.y) < L.r * 1.3).map((q) => R('squad', q.id));
         w.event('captured', `${cap(L.name)} ${prev === 1 - owner || P.flips > 1 ? 'has fallen to' : 'is now held by'} the ${FACTION_NAME[owner as Faction]}.${why ? ` Before it changed hands: ${why}.` : ''}`, L.x, L.y, { place: L.id, refs: [R('place', L.id), ...holders], imp: L.key_ ? 3 : 2, faction: owner });
         for (const s of w.sites) if (s.place === L.id && s.faction === 1 - owner && (s.kind === 'dump' || s.kind === 'mortar')) {
