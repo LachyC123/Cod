@@ -1,3 +1,4 @@
+import { lineUp, requestFire, shellOnLines } from './signals';
 import { DT, TILE, type Faction, type Shell, type Site, type Soldier, type Squad } from './types';
 import { R, type World } from './world';
 import { sendReport } from './command';
@@ -44,6 +45,7 @@ export function moveAlong(w: World, s: Soldier, speed: number): boolean {
 
 // ------------------------------------------------------------------ squads
 export function setOrder(w: World, q: Squad, type: Squad['order']['type'], place: number, reason: string, other = -1, imp: 1 | 2 = 1) {
+  if (place !== q.order.place) { q.dug = 0; q.digAcc = 0; }
   q.order = { type, place, reason, t: w.t, other }; q.slotT = -99; q.arrived = false; q.impractical = '';
   const L = w.map.landmarks[place];
   const verb = type === 'attack' ? 'ordered to attack' : type === 'hold' ? 'ordered to hold' : type === 'relieve' ? 'ordered to relieve the garrison of' : type === 'withdraw' ? 'falling back to' : 'ordered into reserve at';
@@ -98,6 +100,18 @@ export function stepSquads(w: World) {
     q.losses = q.losses.filter((t) => w.t - t < 70);
     const target = (fit.length / q.nominal) * 0.55 + 0.45 - sup * 0.35 - q.losses.length * 0.075 - q.fatigue * 0.15 - (q.hungry ? 0.06 : 0);
     q.cohesion = Math.max(0, Math.min(1, q.cohesion + (target - q.cohesion) * 0.2));
+    // fieldworks: a section left alone on its position digs in, spending sandbags and wire from its dump
+    if (q.order.type === 'hold' && q.arrived && !contact && fit.length >= 3 && q.dug < 1 && q.dump >= 0) {
+      q.digAcc += (fit.length / 8) * (1 - 0.35 * w.weather.wet);
+      if (q.digAcc >= 14) {
+        const d = w.sites[q.dump];
+        if (d.inv.stores >= 8 && w.places[d.place]?.owner !== 1 - f) {
+          q.digAcc = 0; w.use(d, 'stores', 1, R('squad', q.id), `Sandbags and wire drawn by ${q.name}`); const before = q.dug; q.dug = Math.min(1, q.dug + 0.1);
+          if (before < 0.5 && q.dug >= 0.5) w.hist(R('squad', q.id), `Weapon pits dug at ${w.map.landmarks[q.at].name}; sandbags going up.`);
+          if (before < 1 && q.dug >= 1) { w.hist(R('squad', q.id), `Fully dug in at ${w.map.landmarks[q.at].name}.`); w.hist(R('place', q.at), `${q.name} has finished its fieldworks here.`, [R('squad', q.id)]); }
+        } else q.digAcc = 10;
+      }
+    }
     // rations
     q.storesT -= 1; if (q.storesT <= 0) { q.storesT = 40; const d = w.sites[q.dump]; if (d.inv.stores >= 1 && w.places[d.place]?.owner !== 1 - f) { w.use(d, 'stores', 1, R('squad', q.id), `Rations drawn by ${q.name}`); q.hungry = false; } else q.hungry = true; }
     const L = w.map.landmarks[q.order.place];
@@ -153,7 +167,7 @@ export function stepSquads(w: World) {
         const k0 = q.known[0]; let mx = 0, my = 0, n = 0; for (const k of q.known) if (Math.hypot(k.x - k0.x, k.y - k0.y) < 60) { mx += k.x; my += k.y; n++; }
         mx /= n; my /= n; const dm = Math.hypot(mx - m.x, my - m.y);
         if (n >= 2 && Math.hypot(mx - q.cx, my - q.cy) > 55 && dm < MORTAR_RANGE && dm > MORTAR_MIN) {
-          q.supportT = w.t; m.missions.push({ x: mx, y: my, rounds: 3, by: q.id, place: w.nearPlace(mx, my), t: w.t, kind: 'support' });
+          q.supportT = w.t; requestFire(w, q, m, { x: mx, y: my, rounds: 3, by: q.id, place: w.nearPlace(mx, my), t: w.t, kind: 'support' });
           w.hist(R('squad', q.id), `Asked ${m.name} for fire on ${w.map.landmarks[w.nearPlace(mx, my)].name}.`, [R('site', m.id)]);
         }
       }
@@ -190,7 +204,7 @@ function nearestCcp(w: World, s: Soldier): Site | null {
 }
 
 function acquire(w: World, s: Soldier, q: Squad): number {
-  const range = s.role === 'lmg' ? RANGE.lmg : RANGE.rifle; const gr = Math.ceil(range / 64); const gx = (s.x / 64) | 0, gy = (s.y / 64) | 0;
+  const range = (s.role === 'lmg' ? RANGE.lmg : RANGE.rifle) * w.weather.vis; const gr = Math.ceil(range / 64); const gx = (s.x / 64) | 0, gy = (s.y / 64) | 0;
   const cand: { e: Soldier; d: number }[] = [];
   for (let y = Math.max(0, gy - gr); y <= Math.min(w.GH - 1, gy + gr); y++) for (let x = Math.max(0, gx - gr); x <= Math.min(w.GW - 1, gx + gr); x++) for (const id of w.sgrid[y * w.GW + x]) {
     const e = w.soldiers[id]; if (e.faction === s.faction || e.status !== 'fit' || e.role === 'bearer') continue;
@@ -216,9 +230,9 @@ function fire(w: World, s: Soldier, q: Squad) {
   const lmg = s.role === 'lmg'; const n = lmg ? 3 : 1;
   if (s.ammo < n) { const take = Math.min(lmg ? 60 : 20, q.reserveAmmo); if (take > 0) { q.reserveAmmo -= take; s.ammo += take; s.act = 'reload'; s.actT = 2.5; return; } s.act = 'watch'; return; }
   if (s.mag < n) { s.act = 'reload'; s.actT = lmg ? 4.2 : w.rng.range(2.2, 3.4); s.mag = lmg ? 30 : 5; return; }
-  const dx = e.x - s.x, dy = e.y - s.y, dist = Math.hypot(dx, dy); const range = lmg ? RANGE.lmg : RANGE.rifle;
+  const dx = e.x - s.x, dy = e.y - s.y, dist = Math.hypot(dx, dy); const range = (lmg ? RANGE.lmg : RANGE.rifle) * (0.5 + 0.5 * w.weather.vis);
   s.face = Math.atan2(dy, dx); s.ammo -= n; s.mag -= n; w.consume(s.faction, 'ammo', n); w.stats.shots[s.faction] += n; s.lastFire = w.t;
-  let cover = w.nav.coverAt(e.x, e.y, s.x, s.y); if (e.act === 'cover') cover = Math.min(0.85, Math.max(cover, 0.3) + 0.15); if (w.t - e.lastMove < 0.5) cover *= 0.35;
+  let cover = w.nav.coverAt(e.x, e.y, s.x, s.y); if (e.act === 'cover') cover = Math.min(0.85, Math.max(cover, 0.3) + 0.15); if (w.t - e.lastMove < 0.5) cover *= 0.35; else { const eq0 = e.squad >= 0 ? w.squads[e.squad] : null; if (eq0 && eq0.dug > 0.05 && eq0.arrived) cover = Math.max(cover, 0.22 + 0.4 * eq0.dug); }
   const rf = Math.max(0.15, Math.min(1, 1.15 - dist / range));
   const p = 0.05 * rf * (1 - cover) * (1 - cover * 0.3) * s.skill * (1 - 0.6 * Math.min(1, s.supp)) * (lmg ? 0.85 : 1);
   const hit = w.rng.chance(p);
@@ -255,6 +269,7 @@ export function stepSoldiers(w: World) {
       continue;
     }
     if (s.role === 'bearer') continue; // moved by the medical system
+    if (s.role === 'signaller') { if (s.supp > 0.8) s.act = 'cover'; else if (s.act === 'cover') s.act = 'wait'; continue; } // moved by the signals system
     const q = w.squads[s.squad];
     if (s.role === 'mortar') { if (s.supp > 0.7) s.act = 'cover'; continue; }
     // pinned?
@@ -334,7 +349,7 @@ export function stepMortars(w: World) {
     const f = m.faction; const sq = w.squads[m.squad]; const crew = w.fitMembers(sq);
     const overrun = w.places[m.place].owner === 1 - f;
     const ready = crew.length > 0 && !overrun && !crew.some((c) => c.act === 'cover');
-    m.missions = m.missions.filter((mi) => w.t - mi.t < 50);
+    m.missions = m.missions.filter((mi) => w.t - mi.t < 50); if (w.tick % 10 === 0 && m.fix > 0) m.fix = Math.max(0, m.fix - 0.0025);
     // standing harassing-fire plan against the enemy's main crossing or forward key position
     m.harassT -= DT;
     if (m.harassT <= 0) {
@@ -356,7 +371,7 @@ export function stepMortars(w: World) {
     if (m.mstate === 'idle' && ready && m.missions.length) {
       const mi = m.missions[0]; m.mstate = 'laying'; m.mtimer = 5;
       const L = w.map.landmarks[w.nearPlace(mi.x, mi.y)];
-      w.event('mortar-fire', mi.kind === 'support' ? `${m.name} is firing on ${L.name} in support of ${w.squads[mi.by].name}.` : `${m.name} is dropping harassing fire on ${mi.place >= 0 && w.crossings.some((c) => c.place === mi.place && Math.hypot(w.pos(R('crossing', c.id)).x - mi.x, w.pos(R('crossing', c.id)).y - mi.y) < 40) ? 'the ' + w.crossings.find((c) => c.place === mi.place)!.name : L.name}.`, mi.x, mi.y, { place: L.id, refs: [R('site', m.id), ...(mi.by >= 0 ? [R('squad', mi.by)] : [])], imp: 1, faction: f });
+      if (mi.kind !== 'counter') w.event('mortar-fire', mi.kind === 'support' ? `${m.name} is firing on ${L.name} in support of ${w.squads[mi.by].name}.` : `${m.name} is dropping harassing fire on ${mi.place >= 0 && w.crossings.some((c) => c.place === mi.place && Math.hypot(w.pos(R('crossing', c.id)).x - mi.x, w.pos(R('crossing', c.id)).y - mi.y) < 40) ? 'the ' + w.crossings.find((c) => c.place === mi.place)!.name : L.name}.`, mi.x, mi.y, { place: L.id, refs: [R('site', m.id), ...(mi.by >= 0 ? [R('squad', mi.by)] : [])], imp: 1, faction: f });
     } else if (m.mstate === 'laying' || m.mstate === 'loading') {
       if (!ready) { m.mstate = 'idle'; }
       else {
@@ -369,10 +384,18 @@ export function stepMortars(w: World) {
             else if (m.inv.mortar < 1) m.mstate = 'idle';
             else {
               m.inv.mortar -= 1; w.consume(f, 'mortar', 1); m.fired++; m.lastFireT = w.t; w.stats.mortars[f]++; m.activity = w.t;
-              const a = w.rng.range(0, 6.283), r = Math.abs(w.rng.range(-1, 1) + w.rng.range(-1, 1)) * 13;
+              const a = w.rng.range(0, 6.283), r = Math.abs(w.rng.range(-1, 1) + w.rng.range(-1, 1)) * 13 * (mi.kind === 'counter' ? 1.5 : 1) * (1 + (1 - w.weather.vis) * 1.3);
               const x1 = mi.x + Math.cos(a) * r, y1 = mi.y + Math.sin(a) * r; const d = Math.hypot(x1 - m.cx, y1 - m.cy);
               w.shells.push({ x0: m.cx, y0: m.cy, x1, y1, t0: w.t, t1: w.t + 3.2 + d / 170, faction: f, site: m.id, by: mi.by });
               w.pushFx({ type: 'launch', x: m.cx, y: m.cy, faction: f });
+              // every round gives the other side's listening post a bearing on this pit
+              m.fix = Math.min(1.2, m.fix + w.srng.range(0.05, 0.13) * (w.weather.kind === 'rain' ? 0.7 : 1));
+              const em = w.sites.find((x) => x.kind === 'mortar' && x.faction === 1 - f);
+              if (em && m.fix >= 1 && em.inv.mortar >= 9 && em.missions.length < 2 && Math.hypot(em.x - m.cx, em.y - m.cy) < MORTAR_RANGE && w.fitMembers(w.squads[em.squad]).length) {
+                m.fix = 0.25; em.missions.unshift({ x: m.cx, y: m.cy, rounds: 3, by: -1, place: m.place, t: w.t, kind: 'counter' }); if (em.mstate === 'laying' || em.mstate === 'loading') em.missions.splice(1, 0, em.missions.shift()!);
+                w.event('counter-battery', `${em.name} has fixed ${m.name} by the sound of its firing and is laying on to it.`, m.cx, m.cy, { place: m.place, refs: [R('site', em.id), R('site', m.id)], imp: 2, faction: (1 - f) as Faction });
+                w.hist(R('site', m.id), `Located by the enemy's listening post. Expect incoming fire.`, [R('site', em.id)]);
+              }
               mi.rounds--; if (mi.rounds <= 0) { m.missions.shift(); m.mstate = 'idle'; } else { m.mtimer = 4.2; }
             }
           }
@@ -385,13 +408,13 @@ export function stepMortars(w: World) {
 }
 
 function impact(w: World, sh: Shell) {
-  const { x1: x, y1: y } = sh; w.pushFx({ type: 'impact', x, y, faction: sh.faction });
+  const { x1: x, y1: y } = sh; w.pushFx({ type: 'impact', x, y, faction: sh.faction }); shellOnLines(w, x, y);
   const gx = (x / 64) | 0, gy = (y / 64) | 0;
   for (let cy = Math.max(0, gy - 1); cy <= Math.min(w.GH - 1, gy + 1); cy++) for (let cx = Math.max(0, gx - 1); cx <= Math.min(w.GW - 1, gx + 1); cx++) for (const id of [...w.sgrid[cy * w.GW + cx]]) {
     const s = w.soldiers[id]; if (s.status !== 'fit' || s.where !== 'field') continue; const d = Math.hypot(s.x - x, s.y - y); if (d > 38) continue;
     s.supp = Math.min(1.5, s.supp + 0.95 * (1 - d / 40));
     if (s.squad >= 0) w.squads[s.squad].contactT = w.t;
-    if (d < 15) { const cover = w.nav.coverAt(s.x, s.y, x, y); if (w.rng.chance(0.34 * (1 - d / 15) * (1 - cover * 0.6) + 0.04)) wound(w, s, null, 'mortar'); }
+    if (d < 15) { const cover = w.nav.coverAt(s.x, s.y, x, y); const dg = s.squad >= 0 && w.squads[s.squad].arrived ? w.squads[s.squad].dug : 0; if (w.rng.chance((0.34 * (1 - d / 15) * (1 - cover * 0.6) + 0.04) * (1 - 0.45 * dg))) wound(w, s, null, 'mortar'); }
   }
   for (const v of w.vehicles) { if (v.state === 'disabled') continue; const d = Math.hypot(v.x - x, v.y - y); if (d < 13 && w.rng.chance(0.65)) disable(w, v, 'hit'); }
   for (const c of w.crossings) { if (c.kind !== 'bridge') continue; const p = w.pos(R('crossing', c.id)); if (Math.abs(p.y - y) < 9 && Math.abs(p.x - x) < 30 && w.rng.chance(0.3)) damageCrossing(w, c, 'mortar fire'); }

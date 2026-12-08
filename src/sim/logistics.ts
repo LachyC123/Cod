@@ -43,7 +43,7 @@ export function stepTrains(w: World) {
       case 'offmap':
         tr.timer -= DT;
         if (tr.timer <= 0 && !w.dev.railHold[tr.faction]) { tr.trip++; tr.s = 0; tr.speed = 40; loadTrain(w, tr); tr.state = 'inbound'; w.pushFx({ type: 'whistle', x: line.pts[0].x + line.dir * 170, y: line.pts[0].y });
-          w.event('train-in', `${tr.name} has left the rear depot for ${rh.name} with ${describe(tr.cargo)}${tr.passengers.length ? ` and ${tr.passengers.length} replacements` : ''}.`, rh.x, rh.y, { refs: [R('train', tr.id), R('site', rh.id)], imp: 1, faction: tr.faction }); }
+          w.event('train-in', `${tr.name} has left the rear depot for ${rh.name} with ${describe(tr.cargo)}${tr.passengers.length ? ` and ${tr.passengers.length} replacement${tr.passengers.length === 1 ? '' : 's'}` : ''}.`, rh.x, rh.y, { refs: [R('train', tr.id), R('site', rh.id)], imp: 1, faction: tr.faction }); }
         break;
       case 'inbound': case 'held': {
         const hold = w.dev.railHold[tr.faction] && tr.s <= line.signalS + 1;

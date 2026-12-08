@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { edgeSpeed } from '../src/sim/vehicles';
+import { lineUp } from '../src/sim/signals';
 import { World } from '../src/sim/world';
 import { createMap, validateMap } from '../src/sim/validate';
 import { buildMap } from '../src/sim/map';
@@ -113,7 +115,8 @@ describe('2. the stone bridge is blocked while a delivery is travelling', () => 
   });
   it('the scenario panel drives the same crossing state, and later traffic goes round', () => {
     const w = fresh(); const c = w.crossings.find((x) => x.key === 'stone')!; const m = w.sites[w.siteKey.get('mortar1')!];
-    w.run(200); expect(c.state).toBe('open');
+    w.run(200); for (let i = 0; i < 6000 && c.state !== 'open'; i++) w.step(); // the opening breakdown, or a shell, may still be being cleared
+    expect(c.state).toBe('open');
     scenario.blockBridge(w); expect(['blocked', 'damaged']).toContain(c.state);
     scenario.emptyMortar(w, 1); expect(m.inv.mortar).toBe(0); expectConserved(w); // forces a fresh mortar delivery while the bridge is shut
     const since = w.events.length; let engineers = false, closedTicks = 0;
@@ -232,5 +235,28 @@ describe('6. pause during a transfer, then resume at 4×', () => {
     expect(w.sites[dest].receipts.some((r) => r.via?.k === 'vehicle' && r.via.id === lorry.id && r.t > t)).toBe(true);
     expect(CARGO.reduce((a, c) => a + lorry.cargo[c], 0)).toBe(0);
     for (const tx of w.ledger) expect(tx.qty).toBeGreaterThan(0);
+  });
+});
+
+describe('7. weather, wire and fieldworks', () => {
+  it('mud slows farm roads but hardly touches cobbles', () => {
+    const w = fresh(); const farm = w.map.edges.find((e) => !e.town && e.crossing < 0)!, town = w.map.edges.find((e) => e.town && e.crossing < 0)!;
+    const f0 = edgeSpeed(w, farm), t0 = edgeSpeed(w, town); w.weather.wet = 1;
+    expect(edgeSpeed(w, farm) / f0).toBeLessThan(0.7); expect(edgeSpeed(w, town) / t0).toBeGreaterThan(0.85);
+  });
+  it('a cut line delays reports until linemen walk out and splice it', () => {
+    const w = fresh(); w.run(5); expect(lineUp(w, 0, 'town')).toBe(true);
+    scenario.cutLine(w, 0); expect(lineUp(w, 0, 'town')).toBe(false); expect(lineUp(w, 0, 'south')).toBe(false);
+    const l = w.lines.find((x) => x.faction === 0 && x.sector === 'town')!; let out = false;
+    for (let i = 0; i < 9000 && l.cut; i++) { w.step(); if (l.crewOut) out = true; }
+    expect(out, 'linemen were sent').toBe(true); expect(l.cut, 'the line was mended').toBeNull(); expect(w.events.some((e) => e.type === 'line-up')).toBe(true);
+  });
+  it('digging in draws stores through the ledger and the books still balance', () => {
+    const w = fresh(); w.run(900); expect(w.squads.some((q) => q.dug > 0)).toBe(true);
+    expect(w.ledger.some((t) => /Sandbags/.test(t.note))).toBe(true); expectConserved(w);
+  });
+  it('weather changes on its own clock and never breaks determinism', () => {
+    const a = fresh(), b = fresh(); a.run(1500); for (let i = 0; i < 15000; i++) b.step();
+    expect(a.digest()).toBe(b.digest()); expect(a.events.some((e) => e.type === 'weather')).toBe(true);
   });
 });

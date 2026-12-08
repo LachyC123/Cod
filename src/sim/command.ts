@@ -1,6 +1,7 @@
 import { FACTION_SHORT, type Faction, type Squad } from './types';
 import { R, type World } from './world';
 import { setOrder } from './combat';
+import { lineUp } from './signals';
 
 interface Report { at: number; t: number; place: number; squad: number; fit: number; owner: -1 | Faction; contested: boolean; seen: Map<number, number>; impractical: string }
 export interface Commander {
@@ -18,7 +19,7 @@ export function newCommander(w: World, f: Faction): Commander {
 export function sendReport(w: World, q: Squad, fit: number) {
   const seen = new Map<number, number>(); for (const k of q.known) { const p = w.placeAt(k.x, k.y); if (p >= 0) seen.set(p, (seen.get(p) ?? 0) + 1); }
   const P = w.places[q.at];
-  w.cmd[q.faction].inbox.push({ at: w.t + w.rng.range(12, 24), t: w.t, place: q.at, squad: q.id, fit, owner: P.owner, contested: P.contested, seen, impractical: q.impractical });
+  w.cmd[q.faction].inbox.push({ at: w.t + (lineUp(w, q.faction, q.sector) ? w.rng.range(3, 7) : w.rng.range(16, 30)), t: w.t, place: q.at, squad: q.id, fit, owner: P.owner, contested: P.contested, seen, impractical: q.impractical });
 }
 
 const age = (w: World, t: number) => { const m = Math.round(((w.t - t) * 6) / 60); return m <= 1 ? 'a minute ago' : `${m} minutes ago`; };

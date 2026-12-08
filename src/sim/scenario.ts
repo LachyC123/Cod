@@ -2,6 +2,9 @@ import type { Faction } from './types';
 import { R, type World } from './world';
 import { damageCrossing, disable, restore } from './vehicles';
 import { surge } from './medical';
+import { setWeather } from './weather';
+import { cutLine } from './signals';
+import type { WeatherKind } from './types';
 
 /**
  * Development interventions. Each one acts through the same inventories, crossings, signals and
@@ -30,6 +33,10 @@ export const scenario = {
     w.ledger.push({ id: w.ledger.length, t: w.t, cargo: 'mortar', qty: n, from: R('site', m.id), to: null, via: null, note: 'Condemned as unsafe (scenario panel)', open: false });
     w.hist(R('site', m.id), `${n} rounds condemned as unsafe and written off.`);
   },
+  /** Change the weather now; the usual weather clock carries on from there. */
+  weather(w: World, kind: WeatherKind) { setWeather(w, kind); },
+  /** Break a faction's telephone line (by default its trunk line to the town) at its midpoint. */
+  cutLine(w: World, f: Faction, sector = 'town') { const l = w.lines.find((x) => x.faction === f && x.sector === sector); if (l) cutLine(w, l, l.pts[1].x, l.pts[1].y, 'a break (scenario panel)'); },
   /** Deliver a convoy of extra wounded to a faction's forward hospital. */
   patientSurge(w: World, f: Faction, n = 8) { const h = w.sites.find((s) => s.kind === 'hospital' && s.faction === f && s.key.length === 5)!; surge(w, h, n); },
 };

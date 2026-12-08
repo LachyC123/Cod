@@ -8,16 +8,17 @@ import { pointAt } from '../sim/vehicles';
 const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 interface Particle { kind: number; x: number; y: number; x2: number; y2: number; vx: number; vy: number; age: number; life: number; c: number; s: number }
-export interface Overlays { territory: boolean; supply: boolean; traffic: boolean; medical: boolean }
+export interface Overlays { territory: boolean; supply: boolean; traffic: boolean; medical: boolean; signals: boolean }
 
 export class Renderer {
   app = new Application(); sprites = new Sprites(); world!: World;
   cam = { x: 0, y: 0, zoom: 1.6 };
-  selected: Ref | null = null; follow: Ref | null = null; overlays: Overlays = { territory: true, supply: false, traffic: false, medical: false };
+  selected: Ref | null = null; follow: Ref | null = null; overlays: Overlays = { territory: true, supply: false, traffic: false, medical: false, signals: false };
   terrainCanvas!: HTMLCanvasElement; freshFx: Fx[] = [];
   private root = new Container(); private terrain = new Container(); private decals = new Graphics(); private terr = new Sprite(); private groundG = new Graphics();
   private siteLayer = new Container(); private unitLayer = new Container(); private vehLayer = new Container(); private fxG = new Graphics();
-  private symG = new Graphics(); private labels = new Container();
+  private symG = new Graphics(); private labels = new Container(); private skyG = new Graphics(); private lightG = new Graphics();
+  private poles: { x: number; y: number }[][] = [];
   private terrCv = document.createElement('canvas'); private terrCtx!: CanvasRenderingContext2D; private terrTick = -1;
   private sold = new Map<number, Sprite>(); private veh = new Map<number, Sprite>(); private trainS: Sprite[][] = [];
   private pool: Sprite[] = []; private poolN = 0; private txt: Text[] = []; private txtN = 0;
@@ -29,7 +30,7 @@ export class Renderer {
     await this.app.init({ resizeTo: parent, background: 0x232a26, antialias: false, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, preference: 'webgl' });
     parent.appendChild(this.app.canvas); this.app.canvas.style.imageRendering = 'pixelated';
     this.root.addChild(this.terrain, this.decals, this.terr, this.groundG, this.siteLayer, this.unitLayer, this.vehLayer, this.fxG);
-    this.app.stage.addChild(this.root, this.symG, this.labels);
+    this.app.stage.addChild(this.root, this.skyG, this.lightG, this.symG, this.labels);
     this.app.ticker.stop();
   }
   get viewW() { return this.app.renderer.width / this.app.renderer.resolution; }
@@ -50,6 +51,7 @@ export class Renderer {
     for (const a of this.trainS) for (const s of a) s.destroy(); this.trainS = [];
     this.parts = []; this.craters = []; this.craterDirty = true; this.fxSeen = 0; this.selected = null; this.follow = null; this.frontTick = -1;
     this.cam.x = m.start.x; this.cam.y = m.start.y; this.cam.zoom = m.start.zoom;
+    this.poles = w.lines.map((l) => { const out: { x: number; y: number }[] = []; for (let i = 0; i < l.pts.length - 1; i++) { const a = l.pts[i], b = l.pts[i + 1]; const d = Math.hypot(b.x - a.x, b.y - a.y); for (let s = 0; s < d; s += 44) out.push({ x: a.x + ((b.x - a.x) * s) / d, y: a.y + ((b.y - a.y) * s) / d }); } return out; });
   }
 
   // ---------------------------------------------------------------- camera
@@ -73,6 +75,7 @@ export class Renderer {
     if (z >= 0.9) for (const s of w.soldiers) if (s.where === 'field' && (s.status !== 'dead' || w.t - s.woundT < 160)) consider(R('soldier', s.id), s.x, s.y, rad(6));
     if (z >= 0.9) for (const s of w.sites) { let i = 0; for (const id of [...s.waiting, ...s.intake]) { consider(R('soldier', id), s.x + 10 + (i % 6) * 6, s.y + 12 + Math.floor(i / 6) * 6, rad(4), 1); i++; } i = 0; for (const id of s.pool) { consider(R('soldier', id), s.x - 8 - (i % 6) * 5, s.y + 16 + Math.floor(i / 6) * 6, rad(4), 1); i++; } }
     for (const s of w.sites) if (s.kind !== 'source') { consider(R('site', s.id), s.x, s.y, rad(12), 2); if (s.kind === 'mortar') consider(R('site', s.id), s.cx, s.cy, rad(9), 2); }
+    for (const l of w.lines) { if (l.cut && (z >= 1 || this.overlays.signals)) consider(R('line', l.id), l.cut.x, l.cut.y, rad(9), 1); if (this.overlays.signals) for (const q of l.pts.slice(1, 2)) consider(R('line', l.id), q.x, q.y, 14 / z, 3); }
     for (const c of w.crossings) { const cp = w.pos(R('crossing', c.id)); consider(R('crossing', c.id), cp.x, cp.y, rad(c.kind === 'bridge' ? 18 : 12), 6); }
     if (z < 1.1) for (const q of w.squads) if (q.kind === 'rifle' && w.fitMembers(q).length) consider(R('squad', q.id), q.cx, q.cy, 16 / z, -2);
     if (!best) for (const L of w.map.landmarks) consider(R('place', L.id), L.x, L.y, L.r * 0.9, 0);
@@ -98,8 +101,8 @@ export class Renderer {
     this.poolN = 0; this.txtN = 0;
     this.territory(z); this.ingestFx(); this.groundG.clear(); this.fxG.clear(); this.symG.clear();
     this.unitLayer.alpha = fig; this.siteLayer.alpha = ss(0.7, 1.1, z);
-    this.drawSites(w, fig); this.drawSoldiers(w, alpha, fig); this.drawVehicles(w, alpha, z); this.drawTrains(w, alpha);
-    this.drawFx(w, dt, paused, alpha); this.drawSelection(w, alpha, z); this.drawSymbols(w, z, sym, alpha); this.drawOverlays(w, z); this.drawLabels(w, z, sym);
+    this.drawWire(w, z); this.drawSites(w, fig); this.drawSoldiers(w, alpha, fig); this.drawVehicles(w, alpha, z); this.drawTrains(w, alpha);
+    this.drawFx(w, dt, paused, alpha); this.drawSky(w, z, alpha); this.drawSelection(w, alpha, z); this.drawSymbols(w, z, sym, alpha); this.drawOverlays(w, z); this.drawLabels(w, z, sym);
     for (let i = this.poolN; i < this.pool.length; i++) this.pool[i].visible = false;
     for (let i = this.txtN; i < this.txt.length; i++) this.txt[i].visible = false;
     this.app.renderer.render(this.app.stage);
@@ -258,6 +261,38 @@ export class Renderer {
     else if (sel.k === 'site') { const s = w.sites[sel.id]; ring(s.x, s.y, 16); if (s.kind === 'mortar') { ring(s.cx, s.cy, 10); for (const mi of s.missions) { g.moveTo(mi.x - 5, mi.y).lineTo(mi.x + 5, mi.y).moveTo(mi.x, mi.y - 5).lineTo(mi.x, mi.y + 5).stroke({ color: 0xffb060, width: 1 / z + 0.4, alpha: 0.9 }); } } }
     else if (sel.k === 'place') { const L = w.map.landmarks[sel.id]; g.circle(L.x, L.y, L.r).stroke({ color: 0xfff4c8, width: 1.5 / z, alpha: 0.4 + 0.3 * pulse }); }
     else if (sel.k === 'crossing') ring(p.x, p.y, 24);
+    else if (sel.k === 'line') { const l = w.lines[sel.id]; g.moveTo(l.pts[0].x, l.pts[0].y); for (const q of l.pts) g.lineTo(q.x, q.y); g.stroke({ color: 0xfff4c8, width: Math.max(1, 2 / z), alpha: 0.5 + 0.3 * pulse }); if (l.cut) ring(l.cut.x, l.cut.y, 9, 0xff8060); }
+  }
+
+  /** Telephone wire, poles and breaks; fieldworks in front of dug-in men. */
+  private drawWire(w: World, z: number) {
+    const g = this.groundG; const a = ss(0.9, 1.4, z);
+    if (a > 0.02) w.lines.forEach((l, i) => {
+      g.moveTo(l.pts[0].x, l.pts[0].y); for (const q of l.pts) g.lineTo(q.x, q.y); g.stroke({ color: l.cut ? 0x5a2a22 : 0x1e1c1a, width: 0.5, alpha: 0.55 * a });
+      for (const p of this.poles[i]) { g.rect(p.x - 0.5, p.y - 4, 1, 5).fill({ color: 0x3a2e22, alpha: a }); g.rect(p.x - 2, p.y - 4, 4, 1).fill({ color: 0x3a2e22, alpha: a }); g.ellipse(p.x + 2, p.y + 1, 2.5, 1).fill({ color: 0x10120f, alpha: 0.2 * a }); }
+      if (l.cut) { const c = l.cut, k = 0.6 + 0.4 * Math.sin(this.time * 6); g.moveTo(c.x - 3, c.y - 3).lineTo(c.x + 3, c.y + 3).moveTo(c.x + 3, c.y - 3).lineTo(c.x - 3, c.y + 3).stroke({ color: 0xff7050, width: 1, alpha: k * a }); }
+    });
+    const f = ss(1.2, 1.8, z); if (f < 0.02) return;
+    for (const q of w.squads) { if (q.kind !== 'rifle' || q.dug < 0.15 || !q.arrived) continue; const dir = q.faction === 0 ? 1 : -1;
+      for (const id of q.members) { const s = w.soldiers[id]; if (s.where !== 'field' || s.status === 'dead' || w.t - s.lastMove < 3) continue; const n = q.dug >= 0.75 ? 3 : q.dug >= 0.4 ? 2 : 1;
+        for (let k = 0; k < n; k++) { const bx = Math.round(s.x + dir * 6) - 1, by = Math.round(s.y - 4 + k * 3 - (n - 1)); g.rect(bx, by, 3, 2).fill({ color: k % 2 ? 0xa9986e : 0xbcab80, alpha: f }); g.rect(bx, by + 2, 3, 1).fill({ color: 0x6f6247, alpha: 0.7 * f }); } } }
+  }
+
+  /** Darkness, rain and fog over the map; then the lights that show through them. */
+  private drawSky(w: World, z: number, a: number) {
+    const g = this.skyG, lg = this.lightG, W = w.weather, vw = this.viewW, vh = this.viewH; g.clear(); lg.clear(); const dark = 1 - W.light;
+    if (W.kind === 'overcast') g.rect(0, 0, vw, vh).fill({ color: 0x3c4448, alpha: 0.07 });
+    if (W.kind === 'rain') { g.rect(0, 0, vw, vh).fill({ color: 0x27323a, alpha: 0.2 }); const n = Math.round((vw * vh) / 9000);
+      for (let i = 0; i < n; i++) { const sp = 900 + (i % 5) * 120; const x = ((i * 197.3 + this.time * sp * 0.22) % (vw + 60)) - 30, y = (i * 113.7 + this.time * sp) % (vh + 40) - 20; g.moveTo(x, y).lineTo(x - 3.5, y + 14); } g.stroke({ color: 0xc8d4dc, width: 1, alpha: 0.22 }); }
+    if (W.kind === 'fog') { g.rect(0, 0, vw, vh).fill({ color: 0xc4ccc8, alpha: 0.3 }); for (let i = 0; i < 7; i++) { const x = ((i * 331 + this.time * (6 + i)) % (vw + 500)) - 250, y = ((i * 177) % vh); g.ellipse(x, y, 260, 60).fill({ color: 0xd8dedb, alpha: 0.07 }); } }
+    if (W.wet > 0.3 && W.kind !== 'rain' && W.kind !== 'fog') g.rect(0, 0, vw, vh).fill({ color: 0x2a3034, alpha: 0.06 * W.wet });
+    if (dark > 0.02) g.rect(0, 0, vw, vh).fill({ color: 0x070d24, alpha: 0.66 * dark });
+    if (dark < 0.25) return; const k = Math.min(1, (dark - 0.25) / 0.5);
+    for (const v of w.vehicles) { if (v.state !== 'driving' && v.state !== 'queued' && v.state !== 'manoeuvre') continue; const p = this.w2s(lerp(v.px, v.x, a), lerp(v.py, v.y, a)); if (p.x < -40 || p.y < -40 || p.x > vw + 40 || p.y > vh + 40) continue; const c = Math.cos(v.ang), s = Math.sin(v.ang), r = Math.max(1, z);
+      lg.poly([p.x + c * 11 * r, p.y + s * 11 * r, p.x + c * 34 * r - s * 9 * r, p.y + s * 34 * r + c * 9 * r, p.x + c * 34 * r + s * 9 * r, p.y + s * 34 * r - c * 9 * r]).fill({ color: 0xffe9a8, alpha: 0.16 * k }); lg.circle(p.x + c * 11 * r, p.y + s * 11 * r, 1.6 * r).fill({ color: 0xfff2c0, alpha: 0.9 * k }); }
+    for (const s of w.sites) if (s.kind === 'hospital' || s.kind === 'railhead') { const p = this.w2s(s.x, s.y - 8); if (p.x < -40 || p.y < -40 || p.x > vw + 40 || p.y > vh + 40) continue; lg.circle(p.x, p.y, 16 * Math.max(0.6, z)).fill({ color: 0xffc870, alpha: 0.1 * k }); lg.rect(p.x - 2 * z, p.y - 1.5 * z, 4 * z, 3 * z).fill({ color: 0xffd890, alpha: 0.85 * k }); }
+    for (const pt of this.parts) if (pt.kind === 1 || pt.kind === 4) { const p = this.w2s(pt.x, pt.y); const kk = 1 - pt.age / pt.life; lg.circle(p.x, p.y, (pt.kind === 4 ? 22 : 7) * Math.max(0.6, z)).fill({ color: 0xffe2a0, alpha: 0.3 * kk * k }); lg.circle(p.x, p.y, (pt.kind === 4 ? 5 : 1.6) * Math.max(0.8, z)).fill({ color: 0xfff6d8, alpha: kk * k }); }
+    for (const sh of w.shells) { const kk = Math.max(0, Math.min(1, (w.t - sh.t0) / (sh.t1 - sh.t0))); if (kk > 0.15) continue; const p = this.w2s(sh.x0, sh.y0); lg.circle(p.x, p.y, 10 * z).fill({ color: 0xffd080, alpha: 0.25 * k }); }
   }
 
   private frontline(w: World) {
@@ -312,6 +347,12 @@ export class Renderer {
         for (const c of cs) { const k = Math.max(0, Math.min(1, s.inv[c] / s.want[c])); g.rect(p.x + i * 7, p.y - 4 - 16 * k, 5, 16 * k).fill(k < 0.2 ? 0xe04838 : k < 0.5 ? 0xf0b040 : 0x8fc27a); g.rect(p.x + i * 7, p.y - 4, 5, 1).fill(0xd8d2c0); i++; }
       }
       for (const v of w.vehicles) if (v.kind === 'lorry' && v.job?.type === 'deliver' && v.job.phase !== 'return') { const p = S(v.x, v.y), d = w.sites[v.job.to], q = S(d.x, d.y); g.moveTo(p.x, p.y).lineTo(q.x, q.y).stroke({ color: FACTION_COLOR[v.faction], width: 1.5, alpha: 0.7 }); g.rect(p.x - 4, p.y - 4, 8, 8).fill({ color: 0xf2e6c4, alpha: 0.95 }).stroke({ color: FACTION_COLOR[v.faction], width: 2 }); }
+    }
+    if (o.signals) {
+      for (const l of w.lines) { const p0 = S(l.pts[0].x, l.pts[0].y); g.moveTo(p0.x, p0.y); for (const q of l.pts) { const p = S(q.x, q.y); g.lineTo(p.x, p.y); } g.stroke({ color: 0x14181a, width: 5, alpha: 0.6 }); g.moveTo(p0.x, p0.y); for (const q of l.pts) { const p = S(q.x, q.y); g.lineTo(p.x, p.y); } g.stroke({ color: l.cut ? 0xe04838 : FACTION_COLOR[l.faction], width: 2.5, alpha: 0.95 });
+        const e = S(l.pts[0].x, l.pts[0].y); g.rect(e.x - 4, e.y - 4, 8, 8).fill(0x14181a).stroke({ color: FACTION_COLOR[l.faction], width: 2 });
+        if (l.cut) { const c = S(l.cut.x, l.cut.y); g.circle(c.x, c.y, 8).fill({ color: 0xe04838, alpha: 0.95 }).stroke({ color: 0xffffff, width: 1.5 }); g.moveTo(c.x - 3, c.y - 3).lineTo(c.x + 3, c.y + 3).moveTo(c.x + 3, c.y - 3).lineTo(c.x - 3, c.y + 3).stroke({ color: 0xffffff, width: 1.5 }); this.label(l.crewOut ? 'linemen out' : 'line dead', c.x, c.y - 16, 11, 0xffb0a0, 1); } }
+      for (const q of w.squads) if (q.kind === 'signals') for (const id of q.members) { const s = w.soldiers[id]; if (s.where === 'field' && s.status === 'fit') { const p = S(s.x, s.y); g.circle(p.x, p.y, 3.5).fill(0xffe08a).stroke({ color: 0x14181a, width: 1 }); } }
     }
     if (o.medical) {
       for (const s of w.sites) {

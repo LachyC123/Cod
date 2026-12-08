@@ -25,7 +25,7 @@ npm run dev        # then open the printed address
 | Double-click / `F` | follow it |
 | `B` | return to the last incident (press again for the one before) |
 | `Space`, `1` `2` `3` | pause, 1×, 2×, 4× |
-| `T` `G` `R` `H` | front, supply, traffic and medical overlays |
+| `T` `G` `R` `H` `L` | front, supply, traffic, medical and signals overlays |
 | `M` | mute |
 | `` ` `` | scenario panel (development) |
 
@@ -53,6 +53,16 @@ rounds and to whatever is holding that lorry up.
 - **Casualties.** Wounded men persist: first aid, stretcher party, aid post, ambulance, hospital bed and
   recovery, diversion to the rear infirmary when the forward hospital is full, then the replacement pool
   and a troop carrier back to a section. Any one of them can be followed the whole way.
+- **Weather and daylight.** Cloud, rain, fog and clearing skies follow their own clock; the campaign clock
+  brings dusk, night and dawn. Rain and darkness shorten how far men can see and spread mortar fire; sodden
+  ground slows lorries on farm roads far more than on cobbles, wears engines and faults telephone cable.
+- **Field telephone.** Wire runs from each railhead exchange to the town, the flanks and the mortar pit.
+  While a line works, reports and calls for fire pass in seconds. Shellfire and wet break lines; then word
+  goes by runner and headquarters decides on older news, until two linemen walk out and splice the break.
+- **Fieldworks.** A section left alone on its position digs in, drawing sandbags and wire from its dump
+  through the ledger. Dug-in men are harder to hit by rifle and mortar; the works are lost when they move.
+- **Counter-battery.** Every round a mortar fires gives the other side's listening post a better fix on the
+  pit. Once located it is shelled, which can wound the crew and cut its fire-control line.
 - **Observer tools.** Clock and speed, minimap, four overlays, linked inspector, signals log with jump,
   observer's notes that give concrete reasons (and only move the camera if you tick the box), sound with
   mute and volume, and a seed selector with a validated showcase and varied seeds.
@@ -68,4 +78,4 @@ sound with WebAudio. No assets, services or network access are needed.
 
 Sound has been checked for errors but not listened to and balanced. Other seeds reuse the Veldmoor plan
 with jittered terrain, stock and dispositions rather than generating a new town. There are no civilians,
-weather, night, armour or air power, and a campaign does not carry over between sessions.
+armour or air power, and a campaign does not carry over between sessions.

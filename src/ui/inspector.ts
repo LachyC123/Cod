@@ -2,6 +2,8 @@ import { CARGO, CARGO_LABEL, CARGO_UNIT, FACTION_NAME, FACTION_SHORT, stockTotal
 import { clockStr, R, type World } from '../sim/world';
 import { describe, inbound, inboundJobs } from '../sim/logistics';
 import { commanderName } from '../sim/command';
+import { weatherLine } from '../sim/weather';
+import { lineUp } from '../sim/signals';
 
 /** The inspector can also show a headquarters, which is not a map entity. */
 export type Sel = Ref | { k: 'hq'; id: number };
@@ -39,7 +41,7 @@ function whereText(w: World, s: Soldier): string {
 }
 
 function soldier(w: World, s: Soldier) {
-  let h = `<h3>${esc(s.rank)} ${esc(s.name)}</h3><div class="sub">${fac(s.faction)} · ${s.role === 'nco' ? 'section leader' : s.role === 'lmg' ? 'light machine-gunner' : s.role === 'bearer' ? 'stretcher bearer' : s.role === 'mortar' ? 'mortar crew' : s.role === 'medic' ? 'medic' : 'rifleman'}</div>`;
+  let h = `<h3>${esc(s.rank)} ${esc(s.name)}</h3><div class="sub">${fac(s.faction)} · ${s.role === 'nco' ? 'section leader' : s.role === 'lmg' ? 'light machine-gunner' : s.role === 'bearer' ? 'stretcher bearer' : s.role === 'mortar' ? 'mortar crew' : s.role === 'medic' ? 'medic' : s.role === 'signaller' ? 'lineman' : 'rifleman'}</div>`;
   h += row('Condition', STATUS[s.status] + (s.status === 'serious' ? (s.stabilised ? ', stabilised' : ', not yet treated') : ''));
   h += row('Where', whereText(w, s));
   if (s.where === 'field' && s.status !== 'dead') h += row('Doing', ACT[s.act] ?? s.act);
@@ -53,7 +55,7 @@ function soldier(w: World, s: Soldier) {
 function squad(w: World, id: number) {
   const q = w.squads[id]; const fit = w.fitMembers(q).length; const L = R('place', q.order.place);
   const verb = { hold: 'Hold', attack: 'Attack', withdraw: 'Fall back to', reserve: 'In reserve at', relieve: 'Relieve the garrison of' }[q.order.type];
-  let h = `<h3>${esc(q.name)}</h3><div class="sub">${fac(q.faction)} · ${q.kind === 'rifle' ? 'rifle section' : q.kind === 'mortar' ? 'mortar detachment' : 'stretcher bearers'} · ${q.sector}</div>`;
+  let h = `<h3>${esc(q.name)}</h3><div class="sub">${fac(q.faction)} · ${q.kind === 'rifle' ? 'rifle section' : q.kind === 'mortar' ? 'mortar detachment' : q.kind === 'signals' ? 'linemen' : 'stretcher bearers'} · ${q.sector}</div>`;
   h += row('Strength', `${fit} fit of ${q.nominal}`);
   h += `<div class="order"><b>${verb} ${link(w, L)}</b><br><span>${esc(q.order.reason)}</span><br><em>Order received ${clockStr(q.order.t)} from ${hq(q.faction)}</em></div>`;
   if (q.impractical) h += `<div class="alert">Reported impractical: ${esc(q.impractical)}</div>`;
@@ -64,6 +66,8 @@ function squad(w: World, id: number) {
     h += row('Ammunition', `${carried} rds carried, ${Math.round(q.reserveAmmo)} in the section reserve`);
     if (q.dump >= 0) h += row('Draws from', link(w, R('site', q.dump))); if (q.ccp >= 0) h += row('Wounded go to', link(w, R('site', q.ccp)));
     if (q.known.length) h += row('Enemy in sight', `${q.known.length}`);
+    h += row('Fieldworks', q.dug < 0.05 ? 'none — in the open or behind what cover there is' : (q.dug >= 1 ? 'fully dug in ' : q.dug >= 0.5 ? 'weapon pits and sandbags ' : 'scrapes begun ') + bar(q.dug));
+    h += row('Word to HQ', lineUp(w, q.faction, q.sector) ? 'by telephone' : '<b class="warn">by runner — the line is dead</b>');
   }
   if (q.mortarSite >= 0) h += row('Serves', link(w, R('site', q.mortarSite)));
   h += sec('Men') + '<ul class="men">' + q.members.map((m) => { const s = w.soldiers[m]; return `<li class="st-${s.status}">${link(w, R('soldier', m))}<span>${s.status === 'fit' ? (s.where === 'field' ? ACT[s.act] ?? '' : whereShort(s)) : STATUS[s.status].toLowerCase() + (s.status !== 'dead' && s.where !== 'field' ? ', ' + whereShort(s) : '')}</span></li>`; }).join('') + '</ul>';
@@ -128,8 +132,10 @@ function site(w: World, s: Site) {
     const ms = { idle: 'Standing by — no fire mission', laying: 'Laying on to a target', loading: 'Firing', 'waiting-ammo': 'Silent: waiting for rounds' }[s.mstate];
     h += row('Tube', s.mstate === 'waiting-ammo' ? `<b class="warn">${ms}</b>` : ms); h += row('Rounds ready', `${Math.round(s.inv.mortar)}`); h += row('Fired today', `${s.fired}`);
     if (s.mstate === 'waiting-ammo' && s.dryT >= 0) h += row('Dry since', clockStr(s.dryT));
+    h += row('Located by the enemy', bar(s.fix, s.fix > 0.7 ? 'bad' : 'warn'));
+    { const fl = w.lines.find((l) => l.faction === s.faction && l.sector === 'mortar'); if (fl) h += row('Fire-control line', link(w, R('line', fl.id)) + (fl.cut ? ' — <b class="warn">dead</b>' : ' — working')); }
     if (s.squad >= 0) h += row('Crew', link(w, R('squad', s.squad)));
-    if (s.missions.length) h += sec('Fire missions') + '<ul class="men">' + s.missions.map((m) => `<li><span>${m.rounds} rounds on ${m.place >= 0 ? link(w, R('place', m.place)) : 'a map reference'} — ${m.kind === 'harass' ? 'harassing fire on the crossing' : m.by >= 0 ? 'called by ' + link(w, R('squad', m.by)) : ''}</span></li>`).join('') + '</ul>';
+    if (s.missions.length) h += sec('Fire missions') + '<ul class="men">' + s.missions.map((m) => `<li><span>${m.rounds} rounds on ${m.place >= 0 ? link(w, R('place', m.place)) : 'a map reference'} — ${m.kind === 'counter' ? 'counter-battery fire' : m.kind === 'harass' ? 'harassing fire on the crossing' : m.by >= 0 ? 'called by ' + link(w, R('squad', m.by)) : ''}</span></li>`).join('') + '</ul>';
     h += inboundList(w, s) + receipts(w, s);
   } else if (s.kind === 'hospital') {
     h += row('Beds', `${s.wards.length} of ${s.beds} occupied`) + row('Waiting for a bed', `${s.intake.length}`) + row('Staff', `${s.staff}`);
@@ -188,10 +194,23 @@ function crossing(w: World, id: number) {
 function headquarters(w: World, f: number) {
   const c = w.cmd[f];
   let h = `<h3>${commanderName(f as 0 | 1)}</h3><div class="sub">${FACTION_NAME[f]} · works from runners' reports, which arrive late</div>`;
+  h += row('Weather', weatherLine(w.weather)) + row('Seeing distance', `${Math.round(w.weather.vis * 100)}% of a clear day`);
+  h += sec('Telephone lines') + '<ul class="men">' + w.lines.filter((l) => l.faction === f).map((l) => `<li>${link(w, R('line', l.id))}<span>${l.cut ? `<b class="warn">dead since ${clockStr(l.cut.t)}</b>` : 'working'}</span></li>`).join('') + '</ul>';
   h += row('Reports on the way', `${c.inbox.length}`); h += row('Next orders group', clockStr(c.nextT));
   h += sec('Standing orders') + '<ul class="men">' + w.squads.filter((q) => q.faction === f && q.kind === 'rifle' && w.fitMembers(q).length).map((q) => `<li>${link(w, R('squad', q.id))}<span>${q.order.type} ${link(w, R('place', q.order.place))}${q.impractical ? ' — <b class="warn">reported impractical</b>' : ''}</span></li>`).join('') + '</ul>';
   h += sec('Decisions') + (c.log.length ? '<ul class="hist">' + c.log.slice(-12).reverse().map((e) => `<li><time>${clockStr(e.t)}</time> ${esc(e.text)}</li>`).join('') + '</ul>' : '<p class="dim">No new orders yet.</p>');
   return h;
+}
+
+function phoneLine(w: World, id: number) {
+  const l = w.lines[id]; const sq = w.squads.find((q) => q.kind === 'signals' && q.faction === l.faction);
+  let h = `<h3>${esc(l.name)}</h3><div class="sub">${fac(l.faction)} · field telephone line${l.sector === 'mortar' ? ' to the mortar pit' : l.sector === 'town' ? ' from the railhead exchange to the town' : ` to the ${l.sector} sector`}</div>`;
+  h += row('State', l.cut ? `<b class="warn">Dead since ${clockStr(l.cut.t)}</b>` : 'Working');
+  if (l.cut) { h += row('Cause', esc(l.cut.cause)); if (l.note) h += `<div class="alert">${esc(l.note)}</div>`; if (l.crewOut && l.work > 0) h += row('Splice', bar(l.work)); }
+  h += row('While it works', l.sector === 'mortar' ? 'calls for fire reach the pit at once' : 'reports reach headquarters in under a minute');
+  h += row('While it is dead', l.sector === 'mortar' ? 'a runner carries each fire request, about three minutes' : 'runners carry reports, two to three minutes late');
+  if (sq) h += row('Linemen', link(w, R('squad', sq.id))); h += row('Breaks today', `${l.cuts}`);
+  return h + history(w, l.hist);
 }
 
 export function inspect(w: World, s: Sel): string {
@@ -204,5 +223,6 @@ export function inspect(w: World, s: Sel): string {
     case 'place': return place(w, s.id);
     case 'crossing': return crossing(w, s.id);
     case 'hq': return headquarters(w, s.id);
+    case 'line': return phoneLine(w, s.id);
   }
 }

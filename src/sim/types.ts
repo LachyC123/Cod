@@ -87,11 +87,11 @@ export interface GameMap {
 
 // ---------------------------------------------------------------- runtime entities
 
-export type RefKind = 'soldier' | 'squad' | 'vehicle' | 'train' | 'site' | 'place' | 'crossing';
+export type RefKind = 'soldier' | 'squad' | 'vehicle' | 'train' | 'site' | 'place' | 'crossing' | 'line';
 export interface Ref { k: RefKind; id: number }
 export interface Hist { t: number; text: string; refs?: Ref[] }
 
-export type Role = 'nco' | 'rifle' | 'lmg' | 'medic' | 'bearer' | 'mortar';
+export type Role = 'nco' | 'rifle' | 'lmg' | 'medic' | 'bearer' | 'mortar' | 'signaller';
 export type Status = 'fit' | 'light' | 'serious' | 'dead';
 export type Where = 'field' | 'vehicle' | 'ccp' | 'intake' | 'bed' | 'pool' | 'train' | 'evacuated' | 'grave';
 export type Act =
@@ -120,7 +120,7 @@ export interface Soldier {
 export interface Order { type: 'hold' | 'attack' | 'withdraw' | 'reserve' | 'relieve'; place: number; reason: string; t: number; other: number }
 export interface Known { id: number; x: number; y: number; t: number }
 export interface Squad {
-  id: number; name: string; faction: Faction; kind: 'rifle' | 'mortar' | 'bearers';
+  id: number; name: string; faction: Faction; kind: 'rifle' | 'mortar' | 'bearers' | 'signals';
   members: number[]; nominal: number;
   order: Order; at: number;
   posture: 'holding' | 'advancing' | 'withdrawing' | 'resting' | 'moving' | 'pinned' | 'engaged';
@@ -133,6 +133,7 @@ export interface Squad {
   march: number[] | null;
   hist: Hist[];
   mortarSite: number;
+  dug: number; digAcc: number; // fieldworks: 0 open ground .. 1 fully dug in
 }
 
 export type VehicleKind = 'lorry' | 'ambulance' | 'carrier' | 'recovery' | 'engineer';
@@ -170,7 +171,7 @@ export interface Train {
 
 export interface Ward { sid: number; prog: number; need: number }
 export interface Team { a: number; b: number; state: 'idle' | 'out' | 'back' | 'return'; patient: number }
-export interface Mission { x: number; y: number; rounds: number; by: number; place: number; t: number; kind: 'support' | 'harass' }
+export interface Mission { x: number; y: number; rounds: number; by: number; place: number; t: number; kind: 'support' | 'harass' | 'counter' }
 export interface Receipt { t: number; cargo: Cargo; qty: number; via: Ref | null; from: number }
 
 export interface Site {
@@ -187,6 +188,7 @@ export interface Site {
   // mortar
   squad: number; missions: Mission[]; mstate: 'idle' | 'laying' | 'loading' | 'waiting-ammo'; mtimer: number; fired: number; lastFireT: number; dryT: number; harassT: number;
   cx: number; cy: number;
+  fix: number; // mortar: how well the enemy has located this pit by sound (0..1)
 }
 
 export interface Crossing {
@@ -196,6 +198,15 @@ export interface Crossing {
   blockedBy: number; since: number; knownT: number; told: boolean; estClear: number; crew: number; work: number;
   hist: Hist[];
 }
+
+export type WeatherKind = 'clear' | 'overcast' | 'rain' | 'fog';
+export interface Weather { kind: WeatherKind; until: number; wet: number; light: number; vis: number; phase: 'day' | 'dusk' | 'night' | 'dawn'; hist: Hist[] }
+/** A field telephone line from a faction's exchange to a forward position. */
+export interface PhoneLine {
+  id: number; faction: Faction; name: string; sector: string; pts: { x: number; y: number }[];
+  cut: null | { x: number; y: number; t: number; cause: string }; crewOut: boolean; work: number; note: string; cuts: number; hist: Hist[];
+}
+export interface FireRequest { at: number; site: number; mission: Mission; by: number }
 
 export interface Txn {
   id: number; t: number; cargo: Cargo; qty: number;

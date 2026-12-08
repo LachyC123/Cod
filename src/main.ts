@@ -6,6 +6,7 @@ import { scenario } from './sim/scenario';
 import { inboundJobs } from './sim/logistics';
 import { CARGO, DT, FACTION_SHORT, SHOWCASE_SEED, TILE, refEq, type GameEvent, type Ref } from './sim/types';
 import { inspect, type Sel } from './ui/inspector';
+import { weatherLine } from './sim/weather';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage'), R_ = new Renderer(), audio = new AudioEngine();
@@ -24,7 +25,7 @@ function setPaused(p: boolean) { paused = p; $('pause').classList.toggle('on', p
 function setSpeed(s: number) { speed = s; document.querySelectorAll<HTMLElement>('#speed [data-speed]').forEach((b) => b.classList.toggle('on', +b.dataset.speed! === s)); if (paused) setPaused(false); }
 
 // ---------------------------------------------------------------- selection
-const MINZ: Record<string, number> = { soldier: 2.8, vehicle: 2, site: 2, crossing: 2, squad: 1.8, place: 1.5, train: 1.6 };
+const MINZ: Record<string, number> = { line: 1.6, soldier: 2.8, vehicle: 2, site: 2, crossing: 2, squad: 1.8, place: 1.5, train: 1.6 };
 function select(s: Sel | null, o: { jump?: boolean; keep?: boolean } = {}) {
   if (s && sel && !o.keep && !(s.k === sel.k && s.id === sel.id)) { trail.push(sel); if (trail.length > 40) trail.shift(); }
   const wasFollowing = !!R_.follow; sel = s; R_.selected = isRef(s) ? s : null; R_.follow = null;
@@ -76,7 +77,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'SELECT') return; const k = e.key.toLowerCase(); audio.resume();
   if (k === ' ') { e.preventDefault(); setPaused(!paused); } else if (k === '1') setSpeed(1); else if (k === '2') setSpeed(2); else if (k === '3') setSpeed(4);
   else if (k === 'b') lastIncident(); else if (k === 'f') toggleFollow(); else if (k === 'm') toggleMute(); else if (k === 'escape') select(null); else if (k === '`') toggleDev();
-  else if (k === 't') overlay('territory'); else if (k === 'g') overlay('supply'); else if (k === 'r') overlay('traffic'); else if (k === 'h') overlay('medical');
+  else if (k === 't') overlay('territory'); else if (k === 'g') overlay('supply'); else if (k === 'r') overlay('traffic'); else if (k === 'h') overlay('medical'); else if (k === 'l') overlay('signals');
   else if ('wasd'.includes(k) || k.startsWith('arrow')) { keys.add(k); e.preventDefault(); }
 });
 
@@ -124,6 +125,7 @@ function notes(): Note[] {
     if (s.kind === 'railhead' && w.t - s.noVehicleT < 20) out.push({ key: 'r' + s.id, score: 44, title: `Stock is piling up at ${s.name}`, why: 'The platform is full but every lorry is out on the road.', ref: R('site', s.id) });
   }
   for (const c of w.crossings) if (c.state === 'blocked' || c.state === 'damaged') out.push({ key: 'x' + c.id, score: 84 + c.queue.length * 2, title: `${c.name} is ${c.state === 'blocked' ? 'blocked' : 'closed by damage'}`, why: `${c.blockedBy >= 0 ? w.vehicles[c.blockedBy].name + ' has broken down on it. ' : ''}${c.queue.length ? c.queue.length + ' waiting to cross. ' : ''}${c.crew >= 0 ? w.vehicles[c.crew].name + (c.work > 0 ? ' is working on it.' : ` is on the way; clear about ${clockStr(c.estClear)}.`) : 'No one has been sent yet.'}`, ref: R('crossing', c.id) });
+  for (const l of w.lines) if (l.cut) out.push({ key: 'l' + l.id + l.cut.t, score: l.sector === 'town' ? 64 : l.sector === 'mortar' ? 60 : 50, title: `The ${l.name} is dead`, why: `Cut by ${l.cut.cause} at ${clockStr(l.cut.t)}. ${l.note || 'Linemen have not gone out yet.'}`, ref: R('line', l.id) });
   if (w.shells.length) { const sh = w.shells[0]; const p = w.placeAt(sh.x1, sh.y1); out.push({ key: 's' + sh.site, score: 66, title: `Mortar rounds falling${p >= 0 ? ' on ' + w.map.landmarks[p].name : ''}`, why: `Fired from ${w.sites[sh.site].name}.`, ref: p >= 0 ? R('place', p) : R('site', sh.site) }); }
   w.places.forEach((P, i) => { if (!P.contested) return; const L = w.map.landmarks[i]; out.push({ key: 'p' + i, score: 52 + (L.key_ ? 8 : 0) + Math.min(P.str[0], P.str[1]), title: `Fighting at ${L.name}`, why: `${FACTION_SHORT[0]} ${Math.round(P.str[0])} against ${FACTION_SHORT[1]} ${Math.round(P.str[1])}; held by ${P.owner < 0 ? 'no one' : FACTION_SHORT[P.owner as 0 | 1]} since ${clockStr(P.since)}.`, ref: R('place', i) }); });
   for (const q of w.squads) { if (q.kind !== 'rifle' || !w.fitMembers(q).length) continue;
@@ -167,6 +169,7 @@ $('dev').addEventListener('click', (e) => {
   if (k === 'rail0' || k === 'rail1') { const f = k === 'rail0' ? 0 : 1; scenario.holdRail(w, f, !w.dev.railHold[f]); }
   else if (k === 'block') scenario.blockBridge(w); else if (k === 'reopen') scenario.reopenBridge(w);
   else if (k === 'mortar0') scenario.emptyMortar(w, 0); else if (k === 'mortar1') scenario.emptyMortar(w, 1);
+  else if (k.startsWith('wx-')) scenario.weather(w, k.slice(3) as any); else if (k === 'cut0') scenario.cutLine(w, 0); else if (k === 'cut1') scenario.cutLine(w, 1);
   else if (k === 'surge0') scenario.patientSurge(w, 0); else if (k === 'surge1') scenario.patientSurge(w, 1);
   refreshDev();
 });
@@ -180,7 +183,7 @@ function refreshDev() {
 
 // ---------------------------------------------------------------- main loop
 function refreshHud() {
-  const w = world; $('clock').textContent = clockStr(w.t);
+  const w = world; $('clock').textContent = clockStr(w.t); $('day').textContent = weatherLine(w.weather);
   const z = R_.cam.zoom; $('scale').textContent = z < 0.8 ? 'campaign view' : z < 2.4 ? 'town view' : 'close view';
   const row = (f: 0 | 1) => { let fit = 0, hurt = 0, dead = 0; for (const s of w.soldiers) if (s.faction === f) { if (s.status === 'dead') dead++; else if (s.status === 'fit') { if (s.where === 'field') fit++; } else hurt++; } return `<span class="fac f${f}">${FACTION_SHORT[f]}</span> <b>${fit}</b> in the line · <b>${hurt}</b> wounded · <b>${dead}</b> lost · holds <b>${w.map.landmarks.filter((L) => L.key_ && w.places[L.id].owner === f).length}</b> of ${w.map.landmarks.filter((L) => L.key_).length} key places`; };
   $('tally').innerHTML = row(0) + '<br>' + row(1);

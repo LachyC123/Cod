@@ -4,12 +4,14 @@ import { buildMap } from './map';
 import {
   CARGO, CLOCK_SCALE, CLOCK_START, DT, TILE, emptyStock, FACTION_SHORT,
   type Cargo, type Crossing, type Faction, type Fx, type GameEvent, type GameMap, type Hist, type Ref, type Role, type Shell, type Site,
-  type Soldier, type Squad, type Stock, type Train, type Txn, type Vehicle, type VehicleKind,
+  type Soldier, type Squad, type Stock, type Train, type Txn, type Vehicle, type VehicleKind, type PhoneLine, type FireRequest, type Weather,
 } from './types';
 import { stepVehicles, stepCrossings, startJourney, refreshSafety } from './vehicles';
 import { stepTrains, stepDispatch, makeTrain } from './logistics';
 import { stepSquads, stepSoldiers, stepMortars, deploy } from './combat';
 import { stepMedical } from './medical';
+import { newWeather, stepWeather } from './weather';
+import { initSignals, stepSignals } from './signals';
 import { initControl, stepControl } from './control';
 import { stepCommand, type Commander, newCommander } from './command';
 
@@ -44,11 +46,14 @@ export class World {
   outcome: null | { winner: Faction; t: number; text: string } = null; keyHeld: [number, number] = [0, 0];
   sgrid: number[][] = []; GW = 0; GH = 0;
   private openTx = new Map<string, Txn>();
+  lines: PhoneLine[] = []; fireQueue: FireRequest[] = []; weather!: Weather;
+  /** separate streams so weather and wire faults never disturb the combat dice */
+  wrng: RNG; srng: RNG;
   dev = { railHold: [false, false] as [boolean, boolean] };
   stats = { shots: [0, 0], wounded: [0, 0], killed: [0, 0], mortars: [0, 0], delivered: [0, 0] };
 
   constructor(seed: number, map?: GameMap) {
-    this.seed = seed; this.map = map ?? buildMap(seed); this.nav = new Nav(this.map); this.rng = new RNG(seed ^ 0x5eed);
+    this.seed = seed; this.map = map ?? buildMap(seed); this.nav = new Nav(this.map); this.rng = new RNG(seed ^ 0x5eed); this.wrng = new RNG(seed ^ 0x77ea7); this.srng = new RNG(seed ^ 0x51c9a1); this.weather = newWeather(this);
     this.GW = Math.ceil((this.map.W * TILE) / 64); this.GH = Math.ceil((this.map.H * TILE) / 64);
     for (let i = 0; i < this.GW * this.GH; i++) this.sgrid.push([]);
     this.init();
@@ -67,7 +72,7 @@ export class World {
         inv: { ...emptyStock(), ...d.inv }, reserved: emptyStock(), want: { ...emptyStock(), ...d.want },
         bays: (d.bays ?? []).map(bay), parks: (d.parks ?? []).map(bay), bayQueue: [], receipts: [], hist: [], shortNote: '', noVehicleT: -99, activity: -99,
         beds: d.beds ?? 0, staff: d.staff ?? 0, intake: [], wards: [], pool: [], medAcc: 0, admitT: 0, fullT: -99, strained: false,
-        waiting: [], teams: [], squad: -1, missions: [], mstate: 'idle', mtimer: 0, fired: 0, lastFireT: -99, dryT: -1, harassT: 60 + d.faction * 45,
+        waiting: [], teams: [], squad: -1, missions: [], mstate: 'idle', mtimer: 0, fix: 0, fired: 0, lastFireT: -99, dryT: -1, harassT: 60 + d.faction * 45,
         cx: (d.crewAt ? d.crewAt[0] : d.x) * TILE, cy: (d.crewAt ? d.crewAt[1] : d.y) * TILE,
       };
       this.sites.push(s); this.siteKey.set(s.key, s.id);
@@ -123,6 +128,7 @@ export class World {
     }
     makeTrain(this, 0, 'Supply Train "Dunmere Mail"', 380, 'inbound');
     makeTrain(this, 1, 'Supply Train "Karsk Goods"', 0, 'unloading');
+    initSignals(this);
     initControl(this);
     this.cmd = [newCommander(this, 0), newCommander(this, 1)];
     refreshSafety(this, true);
@@ -142,7 +148,7 @@ export class World {
     const sq: Squad = {
       id: this.squads.length, name, faction, kind, members: [], nominal, order: { type: 'hold', place, reason: '', t: 0, other: -1 }, at: place, posture: 'holding',
       cx: L.x, cy: L.y, tx: L.x, ty: L.y, cohesion: 1, fatigue: 0.1, reserveAmmo: 0, dump, ccp, sector, known: [], contactT: -99, lastLossT: -99, losses: [],
-      impractical: '', note: '', runner: -1, supportT: -99, slotT: -99, arrived: true, storesT: 20 + this.squads.length * 3, hungry: false, march: null, hist: [], mortarSite: -1,
+      impractical: '', note: '', runner: -1, supportT: -99, slotT: -99, arrived: true, storesT: 20 + this.squads.length * 3, hungry: false, march: null, hist: [], mortarSite: -1, dug: 0, digAcc: 0,
     };
     this.squads.push(sq); return sq;
   }
@@ -206,7 +212,7 @@ export class World {
   hist(r: Ref, text: string, refs?: Ref[]) {
     const h: Hist = { t: this.t, text, refs }; let a: Hist[] | undefined;
     if (r.k === 'soldier') a = this.soldiers[r.id].hist; else if (r.k === 'squad') a = this.squads[r.id].hist; else if (r.k === 'vehicle') a = this.vehicles[r.id].hist;
-    else if (r.k === 'train') a = this.trains[r.id].hist; else if (r.k === 'site') a = this.sites[r.id].hist; else if (r.k === 'place') a = this.places[r.id].hist; else a = this.crossings[r.id].hist;
+    else if (r.k === 'train') a = this.trains[r.id].hist; else if (r.k === 'site') a = this.sites[r.id].hist; else if (r.k === 'place') a = this.places[r.id].hist; else if (r.k === 'line') a = this.lines[r.id].hist; else a = this.crossings[r.id].hist;
     a.push(h); if (a.length > 60) a.shift();
   }
   /** Record something the simulation just did. imp 1 = history only, 2 = feed, 3 = headline. */
@@ -230,6 +236,7 @@ export class World {
       case 'site': return this.sites[r.id].name;
       case 'place': return this.map.landmarks[r.id].name;
       case 'crossing': return this.crossings[r.id].name;
+      case 'line': return this.lines[r.id].name;
     }
   }
   pos(r: Ref): { x: number; y: number } {
@@ -241,6 +248,7 @@ export class World {
       case 'site': return this.sites[r.id];
       case 'place': return this.map.landmarks[r.id];
       case 'crossing': { const e = this.map.edges[this.crossings[r.id].edge]; const a = e.pts[0], b = e.pts[e.pts.length - 1]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+      case 'line': { const l = this.lines[r.id]; return l.cut ?? l.pts[1]; }
     }
   }
   /** Where a person physically is, wherever they are being held or carried. */
@@ -272,6 +280,8 @@ export class World {
     stepSoldiers(this);
     stepMortars(this);
     stepMedical(this);
+    stepSignals(this);
+    if (this.tick % 10 === 1) stepWeather(this);
     if (this.tick % 10 === 7) { stepControl(this); if (this.tick % 50 === 7) refreshSafety(this, false); }
     this.t = Math.round((t + DT) * 10) / 10; this.tick++;
   }
